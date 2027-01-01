@@ -4,8 +4,10 @@ extension Project {
     /// Makes this project what it was. It stays the same project, whatever identity the old one carries, and what the
     /// author has said about words that are there again stays said. If the old one has no board, it says nothing about it:
     /// it is from before the first pin, or an older program made it. The board then stays as it is.
-    public mutating func goBack(to old: Project) {
-        let id = self.id, decisions = decisions(goingBackTo: old), board = old.board ?? self.board
+    /// - Parameter isApart: the old one was not what this one was before. Each of them went on by itself, as when a file was
+    ///   changed elsewhere and the author took that one first. So nobody took back what only the old one has.
+    public mutating func goBack(to old: Project, isApart: Bool = false) {
+        let id = self.id, decisions = decisions(goingBackTo: old, isApart: isApart), board = old.board ?? self.board
         self = old
         self.board = board
         self.id = id
@@ -15,8 +17,13 @@ extension Project {
     /// The old ones as they were then, except those the author took back or replaced since, and after them the ones given
     /// since. One that was taken back returns only if its words do too: it may have been taken back because they were gone.
     /// Going back a second time changes nothing.
-    private func decisions(goingBackTo old: Project) -> [Decision] {
+    private func decisions(goingBackTo old: Project, isApart: Bool) -> [Decision] {
         let now = Set(decisions.map(\.id)), then = Set(old.decisions.map(\.id))
+        if isApart {
+            // Where both say something of the same, the last one counts, and that is the one the author goes back to.
+            let others = old.located(decisions.filter { !then.contains($0.id) })
+            return others.filter { one in !old.decisions.contains { $0.saysTheSame(as: one) } } + old.decisions
+        }
         let gone = old.decisions.filter { !now.contains($0.id) }, new = decisions.filter { !then.contains($0.id) }
         let stillHere = Set(located(gone).map(\.id)), returning = Set(old.located(gone).map(\.id)).subtracting(stillHere)
         return old.decisions.filter { now.contains($0.id) || returning.contains($0.id) } + old.located(new)
@@ -27,15 +34,18 @@ extension Project {
         guard !decisions.isEmpty else { return [] }
         let written = texts.compactMap { text in
             switch text.place {
-            case .block, .itemName, .itemOtherName: text.text.string
+            case .block, .itemName, .itemOtherName: Written(text.text.string)
             default: nil
             }
         }
         return decisions.compactMap { located($0, among: written) }
     }
 
-    private func located(_ decision: Decision, among written: [String]) -> Decision? {
-        func isHere(_ name: ExactString) -> Bool { written.contains { $0.contains(name.string) } }
+    private func located(_ decision: Decision, among written: [Written]) -> Decision? {
+        func isHere(_ name: ExactString) -> Bool {
+            let name = Written(name.string)
+            return written.contains { $0.has(name) }
+        }
         func isHere(_ subject: Subject) -> Bool {
             switch subject.form {
             case .section: home(of: SectionID(subject.uuid)) != nil
@@ -158,5 +168,31 @@ extension Project {
                 }
             }
         }
+    }
+}
+
+/// Words to look for names in. What somebody is called isn't always written like that: the text may have "MARTA", or "Dr. Vance"
+/// where they are "Dr Vance", or "Tom and Marta Vance" where there is a Tom Vance. So every word of the name has to be there,
+/// with whatever capitals and accents.
+private struct Written {
+    private let text: String
+    private let words: Set<String>
+
+    init(_ text: String) {
+        self.text = text
+        words = Set(text.uppercased().folding(options: [.diacriticInsensitive, .widthInsensitive, .caseInsensitive], locale: nil)
+            .split { !$0.isLetter && !$0.isNumber }.map(String.init))
+    }
+
+    /// Some languages have no spaces between words, so there it is enough that the name is somewhere.
+    func has(_ name: Written) -> Bool { text.contains(name.text) || !name.words.isEmpty && name.words.isSubset(of: words) }
+}
+
+extension Decision {
+    /// Whether both are the same answer, given twice.
+    fileprivate func saysTheSame(as other: Decision) -> Bool {
+        var one = self
+        one.id = other.id
+        return one == other
     }
 }

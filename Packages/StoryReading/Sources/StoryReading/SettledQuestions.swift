@@ -186,7 +186,7 @@ struct SettledQuestions {
     /// Whether these people and places, in this order, have these among their names.
     private func isCalled(_ who: [ItemID], _ names: [ExactString], _ world: WorldID?, _ one: Settled) -> Bool {
         !names.isEmpty && who.count == names.count && one.decision.world == world && zip(who, names).allSatisfy { id, name in
-            record.entity(id)?.names.contains { $0.text == name.string } ?? false
+            record.entity(id)?.isCalled(name.string) ?? false
         }
     }
 

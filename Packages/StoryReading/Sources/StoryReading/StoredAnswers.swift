@@ -241,7 +241,7 @@ public struct FamilyAnswer: Hashable, Sendable {
             who = zip(decision.subjects, decision.names).map { record.entity(record.whoIsNow(ItemID($0.uuid), called: $1, in: world, project))?.id }
         } else {
             who = decision.names.map { name in
-                let all = record.entities(named: name.string, in: world), exact = all.filter { $0.label == name.string }
+                let all = record.entities(named: name.string, in: world), exact = all.filter { $0.label.isSameName(as: name.string) }
                 return all.count == 1 ? all[0].id : exact.count == 1 ? exact[0].id : nil
             }
         }

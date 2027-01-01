@@ -399,17 +399,13 @@ extension Project {
     /// words for it, and one made without the story says nothing of it. Such a part stays as it is now. What the
     /// version doesn't mention at all wasn't in the project then, and goes.
     public mutating func goBack(to old: Project, asIn version: ProjectVersion) {
-        let mine = ProjectParts.encode(self), id = self.id, board = old.board ?? self.board
-        // The board is the same, and `goBack(to:)` has the rule for it.
         let gaps = old.outline.all.filter { old.sections[$0] == nil }.map(PartPath.section)
             + [PartPath.story, PartPath.decisions].filter { version.parts[$0] == nil }
-        let kept = mine.filter { gaps.contains($0.key) }
-        guard !kept.isEmpty else { return goBack(to: old) }
-        self = ProjectParts.decode(
-            ProjectParts.encode(old).merging(kept) { _, now in now }.mapValues { .success($0) }, fallbackID: id
+        let kept = ProjectParts.encode(self).filter { gaps.contains($0.key) }
+        let whole = kept.isEmpty ? old : ProjectParts.decode(
+            ProjectParts.encode(old).merging(kept) { _, now in now }.mapValues { .success($0) }, fallbackID: self.id
         ).project
-        self.id = id
-        self.board = board
+        goBack(to: whole, isApart: version.reason == .replaced)
     }
 }
 

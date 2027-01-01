@@ -76,6 +76,30 @@ struct StandingTests {
         #expect(reader.dead == [mara])
     }
 
+    /// Above their lines a script has everybody in capitals, and nowhere else.
+    @Test(arguments: [false, true]) func allOfItStaysWhenTheAuthorGoesBack(_ isInCapitals: Bool) async throws {
+        let text = ["Mara", "No, never.", "Tobin", "Yes, always.", "Mara", "Why?", "Tobin", "Because."].enumerated().map { $0 % 2 == 0 && isInCapitals ? $1.uppercased() : $1 }
+        let reader = try await open([text.joined(separator: "\n")], []), session = reader.session, chapter = session.project.outline.all[0]
+        try session.change("Form") { project, _ in
+            for (index, block) in project.sections[chapter]!.blocks.enumerated() { try project.updateBlock(block.id, in: chapter) { $0.kind = index % 2 == 0 ? .cue : .dialogue } }
+            return nil
+        }
+        _ = try await session.saveVersion(named: "First")
+        try session.type("Oh. ", replacing: 5..<5, in: chapter)
+        try await wait { reader.isAtRest && reader.isCurrent }
+        let mara = try id("Mara", reader), tobin = try id("Tobin", reader)
+        try reader.keep(FamilyAnswer(Tie(mara, tobin, .siblings, in: session.project.worlds[0].id, basis: .author), called: ["Mara", "Tobin"], isTrue: true))
+        try reader.put([OnBoard(mara): PinPlace(x: 7, y: 7)], on: .people)
+        try reader.setDead(tobin, true)
+        for name in ["First", "Before"] {
+            let version = try #require(await session.versions().versions.first { $0.version.name.string == name })
+            try await session.restore(session.contents(of: version.version), undoName: "Back", keeping: "Before")
+            try await wait { reader.isAtRest && reader.isCurrent }
+            #expect(reader.dead == [tobin] && reader.places(on: .people).keys.map(\.person) == [mara], "\(name)")
+            #expect(reader.reading!.ties.contains { $0.relation == .siblings && $0.basis == .author && Set([$0.one, $0.two]) == [mara, tobin] }, "\(name)")
+        }
+    }
+
     @Test func bothFollowANewName() async throws {
         let reader = try await open(["They saw Mara Voss and Tobin Hale. Mara Voss left."], ["Mara Voss", "Tobin Hale", "Ilse Brandt"]), mara = try id("Mara Voss", reader)
         try reader.put([OnBoard(mara): PinPlace(x: 5, y: 6)], on: .people)
