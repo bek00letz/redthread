@@ -18,6 +18,67 @@ struct AsInPagesTests {
 
     static func font(_ name: String) -> String { "<w:rFonts w:ascii=\"\(name)\" w:hAnsi=\"\(name)\" w:cs=\"\(name)\"/>" }
 
+    // MARK: Text that says it is a title
+
+    private static let told = [
+        "The lamp had gone out again, and nobody on the whole of the long grey quay could say who was meant to have filled it that evening.",
+        "“Not this week,” said Mika.", "“Then when?”",
+        "The ferry came in late. It had been late all winter, and the people on the landing had stopped asking anybody why that should be.",
+    ]
+
+    /// Every paragraph in this style, the lines in `titled` in that one.
+    private static func file(_ style: String, _ titles: [Int: String] = [:], title: String = "Heading", own: String = "", styles: String) -> HandMadeFile {
+        var body = ""
+        for (index, line) in told.enumerated() {
+            if let words = titles[index] { body += "<w:p><w:pPr><w:pStyle w:val=\"\(title)\"/></w:pPr>" + r(words) + "</w:p>" }
+            body += "<w:p><w:pPr><w:pStyle w:val=\"\(style)\"/>\(own)</w:pPr>" + r(line) + "</w:p>"
+        }
+        var file = HandMadeFile(body)
+        file.styles! += styles
+        return file
+    }
+
+    private static func style(_ id: String, _ inside: String) -> String { "<w:style w:type=\"paragraph\" w:styleId=\"\(id)\"><w:name w:val=\"\(id)\"/>\(inside)</w:style>" }
+    private static let first = "<w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr>"
+
+    private static func chapters(_ file: HandMadeFile) throws -> [(title: String, paragraphs: [String])] {
+        try file.imported().project.inOrder.map { ($0.title.string, $0.blocks.map(\.plainText)) }
+    }
+
+    /// As a copy from Pages had it: the text itself is at the first level of the outline.
+    @Test("text whose style, or that by itself, has a level of the outline is one chapter of text")
+    func textWithALevel() throws {
+        let files = [
+            Self.file("Body", styles: Self.style("Body", Self.first)),
+            Self.file("Body", own: "<w:outlineLvl w:val=\"0\"/>", styles: Self.style("Body", "")),
+            // The level comes from the style it is based on.
+            Self.file("Body A", styles: Self.style("Body", Self.first) + Self.style("Body A", "<w:basedOn w:val=\"Body\"/>")),
+        ]
+        for file in files {
+            let found = try Self.chapters(file)
+            #expect(found.count == 1 && found.first?.title == "" && found.first?.paragraphs == Self.told)
+        }
+    }
+
+    @Test("the titles among such text are still found, by name or by level")
+    func titlesAmongTextWithALevel() throws {
+        for (name, look) in [("Heading", Self.first), ("Opening", Self.first)] {
+            let found = try Self.chapters(Self.file("Body", [0: "The quay", 2: "The ferry"], title: name, styles: Self.style("Body", Self.first) + Self.style(name, look)))
+            #expect(found.map(\.title) == ["The quay", "The ferry"], "\(name)")
+            #expect(found.flatMap(\.paragraphs) == Self.told, "\(name)")
+        }
+    }
+
+    @Test("a plan of nothing but titles keeps them, and so does a file whose long titles have text below")
+    func plansKeepTheirTitles() throws {
+        let plan = ["The quay", "A late ferry", "What Mika saw"].map { "<w:p><w:pPr><w:pStyle w:val=\"Opening\"/></w:pPr>" + r($0) + "</w:p>" }.joined()
+        var file = HandMadeFile(plan)
+        file.styles! += Self.style("Opening", Self.first)
+        #expect(try Self.chapters(file).map(\.title) == ["The quay", "A late ferry", "What Mika saw"])
+        let titled = Self.file("Body", [0: "In which the lamp goes out. Nobody is to blame.", 3: "In which the ferry is late."], title: "Opening", styles: Self.style("Body", "") + Self.style("Opening", Self.first))
+        #expect(try Self.chapters(titled).count == 2)
+    }
+
     // MARK: Italics
 
     /// Each way of writing down that a word is in italics. Pages says every look outright, also the ones that are off.
