@@ -257,7 +257,23 @@ public struct Narration: Sendable {
         return most.key
     }
 
-    // MARK: When a place is gone
+    // MARK: When the author says something
+
+    /// Whether a section is theirs from its beginning on. What is said of a section is said of whoever begins it, and not of a letter in it.
+    public func begins(_ section: SectionID, _ who: Who) -> Bool { parts.first { $0.section == section }?.voice == .told(by: who) }
+
+    /// All that the same one tells as whoever tells this section, if anybody does.
+    public func sections(like section: SectionID) -> [SectionID] {
+        guard let group = parts.first(where: { $0.section == section })?.group else { return [] }
+        return parts.filter { $0.group == group }.map(\.section)
+    }
+
+    /// Whom others speak to by name where "I" answers, most often first.
+    public func whoMayTell(_ section: SectionID) -> [ItemID] {
+        let all = Set(sections(like: section)), answered = parts.filter { all.contains($0.section) }.reduce(into: [:]) { $0.merge($1.answered) { $0 + $1 } }
+        return answered.sorted { ($1.value, $0.key.description) < ($0.value, $1.key.description) }.map(\.key)
+    }
+
 
     /// Where the same one tells next, or else told before, so that what was said of them can go on from there.
     /// - Parameter isHere: whether a section is still in the book.

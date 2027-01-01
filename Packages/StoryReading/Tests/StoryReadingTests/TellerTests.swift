@@ -1,0 +1,292 @@
+import Foundation
+import PracticeBook
+import ProjectModel
+import ProjectSession
+import Renaming
+import StoryCards
+import StoryFacts
+import StoryMemory
+import StoryTime
+import Testing
+@testable import StoryReading
+
+/// What the author says of who tells a book by "I", and whatever can happen to the chapters it was said of.
+@MainActor @Suite(.serialized)
+struct TellerTests {
+    let desk: Desk
+    init() throws { desk = try Desk() }
+
+    private static let rowing = "I took the oars. My hands were cold, and the rope cut me. I rowed until the bells, and nobody saw me."
+    private static let waiting = "I waited on the quay. The lamp went out above me. I counted my steps back to the mill."
+    private static let sheSaid = "They saw Ilse swim. They saw Tobin row. The rain went on."
+
+    private func open(_ scenes: [[String]]) async throws -> BookReader {
+        let model = ReadingModel(names: Told(names: ["Ilse", "Tobin", "Mara", "Signe"].map { .init($0, .person) }), phrases: PracticeSorter(PracticeSuggester()))
+        let book = try PracticeBook.book(scenes.enumerated().map { ("No. \($0 + 1)", $1) }, seed: .random(in: 0 ... .max))
+        let reader = BookReader(try desk.open(book), model: model, conditions: Weather(), pace: .hurried)
+        try await rest(reader)
+        return reader
+    }
+
+    private func rest(_ reader: BookReader) async throws { try await wait { reader.isAtRest && reader.isCurrent } }
+    private func id(_ name: String, _ reader: BookReader) throws -> ItemID { try #require(reader.reading?.record.entities.first { $0.isCalled(name) }, "\(name)").id }
+    private func section(_ number: Int, _ reader: BookReader) -> SectionID { reader.session.project.outline.all[number - 1] }
+
+    private func say(_ name: String, _ number: Int, _ reader: BookReader) async throws {
+        try reader.keep(teller: try id(name, reader), of: section(number, reader))
+        try await rest(reader)
+    }
+
+    private func sayApart(_ number: Int, _ reader: BookReader) async throws {
+        try reader.keepApart(section(number, reader))
+        try await rest(reader)
+    }
+
+    private func change(_ reader: BookReader, _ body: (inout Project, inout IdentityMaker) throws -> Void) async throws {
+        try reader.session.change("Change") { project, ids in
+            try body(&project, &ids)
+            return nil
+        }
+        try await rest(reader)
+    }
+
+    /// Who tells each part: a name, or the number of the chapter somebody without one begins in.
+    private func voices(_ reader: BookReader) -> [String] {
+        let reading = reader.reading!
+        return reading.narration.parts.map { part in
+            switch part.voice {
+            case .told(.item(let id)): reading.entity(id)?.label ?? ""
+            case .told(.narrator(let id)): "\(reading.project.outline.all.firstIndex(of: id)! + 1)"
+            case .nobody: "-"
+            case .unclear: "?"
+            }
+        }
+    }
+
+    private func undo(_ reader: BookReader) async throws {
+        _ = reader.session.undo()
+        try await rest(reader)
+    }
+
+    // MARK: Saying it
+
+    @Test func thisIsWhoTellsIt() async throws {
+        let reader = try await open([[Self.rowing], [Self.sheSaid], [Self.waiting]])
+        try await say("Ilse", 1, reader)
+        #expect(voices(reader) == ["Ilse", "-", "Ilse"])
+        let ilse = Who.item(try id("Ilse", reader))
+        #expect(reader.reading!.scenes().map { $0.who.contains(ilse) } == [true, false, true])
+        try await say("Tobin", 3, reader)
+        #expect(voices(reader) == ["Tobin", "-", "Tobin"] && reader.session.project.decisions.count == 1, "The last word counts")
+        try await undo(reader)
+        try await undo(reader)
+        #expect(voices(reader) == ["1", "-", "1"])
+    }
+
+    @Test func somebodyElseTellsThisOne() async throws {
+        let reader = try await open([[Self.rowing], [Self.waiting], [Self.waiting], [Self.sheSaid]])
+        try await say("Ilse", 1, reader)
+        try await sayApart(2, reader)
+        #expect(voices(reader) == ["Ilse", "2", "Ilse", "-"])
+        try await say("Tobin", 2, reader)
+        #expect(voices(reader) == ["Ilse", "Tobin", "Ilse", "-"])
+        // That it is somebody else's can be said of the one the others were named by.
+        try await sayApart(1, reader)
+        #expect(voices(reader) == ["1", "Tobin", "Ilse", "-"])
+    }
+
+    /// What the book says by itself counts less, and where she is somebody else nobody is said to tell.
+    @Test func theAuthorKnowsBetter() async throws {
+        let reader = try await open([["My name is Ilse. \(Self.rowing)"], [Self.sheSaid], [Self.waiting], ["They saw Mara come. Mara gave me the oars. \(Self.waiting)"]])
+        #expect(voices(reader) == ["Ilse", "-", "Ilse", "Ilse"])
+        try await say("Mara", 1, reader)
+        #expect(voices(reader) == ["Mara", "-", "Mara", "4"])
+    }
+
+    @Test func aSceneCanBeSaidToo() async throws {
+        let reader = try await open([[Self.rowing, Self.waiting, Self.rowing], [Self.sheSaid]]), tobin = try id("Tobin", reader)
+        let scene = reader.session.project.sections[section(1, reader)]!.scenes[1].id
+        try await change(reader) { project, ids in
+            project.addDecision(.toldApart, about: [.scene(scene)], ids: &ids)
+            project.addDecision(.toldBy, about: [.scene(scene), .item(tobin)], ids: &ids)
+        }
+        #expect(voices(reader) == ["1", "Tobin", "1", "-"])
+    }
+
+    // MARK: What happens to the chapters
+
+    @Test func itHoldsHoweverTheWordsAreRewritten() async throws {
+        let reader = try await open([[Self.rowing], [Self.waiting], [Self.sheSaid]]), one = section(1, reader)
+        try await say("Ilse", 1, reader)
+        let length = Self.rowing.utf16.count
+        try reader.session.type("Nobody took the oars. The rope was cold.", replacing: 0..<length, in: one)
+        try await rest(reader)
+        #expect(voices(reader) == ["-", "Ilse", "-"] && reader.lostAnswers.isEmpty)
+        try reader.session.type(Self.waiting, replacing: 0..<40, in: one)
+        try await rest(reader)
+        #expect(voices(reader) == ["Ilse", "Ilse", "-"])
+    }
+
+    @Test func bothHalvesKeepIt() async throws {
+        let reader = try await open([[Self.rowing], ["\(Self.waiting)\n\n\(Self.rowing)"], [Self.sheSaid]]), two = section(2, reader)
+        try await say("Ilse", 1, reader)
+        try await sayApart(2, reader)
+        try await say("Tobin", 2, reader)
+        try await change(reader) { project, ids in try project.splitSection(two, at: Self.waiting.utf16.count + 1, ids: &ids) }
+        #expect(voices(reader) == ["Ilse", "Tobin", "Tobin", "-"])
+        try await undo(reader)
+        #expect(voices(reader) == ["Ilse", "Tobin", "-"])
+        // In the middle of a scene that was said for itself.
+        let scene = reader.session.project.sections[two]!.scenes[0].id
+        try await change(reader) { project, ids in
+            for decision in project.decisions where decision.places == [.section(two)] { project.removeDecision(decision.id) }
+            project.addDecision(.toldApart, about: [.scene(scene)], ids: &ids)
+        }
+        try await change(reader) { project, ids in try project.splitScene(at: Self.waiting.utf16.count + 1, in: two, ids: &ids) }
+        #expect(voices(reader) == ["Ilse", "2", "2", "-"] || voices(reader) == ["Ilse", "2", "-"], "\(voices(reader))")
+        #expect(reader.session.project.decisions.last?.places.count == 2)
+    }
+
+    /// An empty scene after it is no half of it.
+    @Test func whatIsNewIsNotSaidToBeTheirs() async throws {
+        let reader = try await open([[Self.rowing], [Self.waiting]])
+        try await sayApart(2, reader)
+        try await change(reader) { project, ids in try project.addSection(role: .chapter, ids: &ids) }
+        #expect(reader.session.project.decisions[0].places == [.section(section(2, reader))])
+    }
+
+    @Test func ofTwoThatBecomeOneEachSceneKeepsItsOwn() async throws {
+        let reader = try await open([[Self.rowing, Self.waiting], [Self.waiting, Self.rowing], [Self.sheSaid]]), two = section(2, reader)
+        try await say("Ilse", 1, reader)
+        try await sayApart(2, reader)
+        try await say("Tobin", 2, reader)
+        try await change(reader) { project, ids in try project.joinSectionToPrevious(two, ids: &ids) }
+        #expect(voices(reader) == ["Ilse", "Ilse", "Tobin", "Tobin", "-"] && reader.lostAnswers.isEmpty)
+    }
+
+    /// The other way round, nobody has said of the one that was joined who tells it.
+    @Test func whatIsJoinedToItIsNotTheirs() async throws {
+        let reader = try await open([[Self.waiting], [Self.rowing], [Self.waiting], [Self.sheSaid]]), three = section(3, reader)
+        try await sayApart(2, reader)
+        try await change(reader) { project, ids in try project.joinSectionToPrevious(three, ids: &ids) }
+        #expect(voices(reader) == ["1", "2", "1", "-"])
+    }
+
+    @Test func aSceneThatIsPartOfAnotherOneIsShownAsLost() async throws {
+        let reader = try await open([[Self.rowing, Self.waiting], [Self.sheSaid]]), scene = reader.session.project.sections[section(1, reader)]!.scenes[1].id
+        try await change(reader) { project, ids in project.addDecision(.toldApart, about: [.scene(scene)], ids: &ids) }
+        try await change(reader) { project, _ in try project.joinSceneToPrevious(scene) }
+        #expect(voices(reader) == ["1", "-"] && reader.lostAnswers.map(\.meaning) == [.otherTeller])
+        try await undo(reader)
+        #expect(reader.lostAnswers.isEmpty)
+    }
+
+    @Test func theBookKeepsItsNarratorWhenTheirFirstChapterGoes() async throws {
+        let reader = try await open([[Self.rowing], [Self.waiting], [Self.sheSaid], [Self.waiting]])
+        try await say("Ilse", 1, reader)
+        try await sayApart(2, reader)
+        var gone = section(1, reader)
+        try await change(reader) { project, _ in try project.deleteSection(gone) }
+        #expect(voices(reader) == ["1", "-", "Ilse"] && reader.lostAnswers.isEmpty)
+        try await undo(reader)
+        #expect(voices(reader) == ["Ilse", "2", "-", "Ilse"], "One undo for both")
+        try await change(reader) { project, _ in try project.deleteSection(gone) }
+        gone = section(3, reader)
+        try await change(reader) { project, _ in try project.deleteSection(gone) }
+        #expect(voices(reader) == ["1", "-"], "Nobody else is taken for her")
+        #expect(reader.lostAnswers.map(\.meaning) == [.teller] && reader.lostAnswers.first?.name == "Ilse")
+        // It was somebody else's, and now there is nothing of theirs.
+        gone = section(1, reader)
+        try await change(reader) { project, _ in try project.deleteSection(gone) }
+        #expect(reader.lostAnswers.count == 1)
+    }
+
+    @Test func movingAChapterChangesNothing() async throws {
+        let reader = try await open([[Self.rowing], [Self.waiting], [Self.sheSaid]]), two = section(2, reader)
+        try await say("Ilse", 1, reader)
+        try await sayApart(2, reader)
+        try await change(reader) { project, _ in try project.moveSection(two, to: .body, at: 0) }
+        #expect(voices(reader) == ["1", "Ilse", "-"])
+    }
+
+    // MARK: What happens to the people
+
+    @Test func itGoesAlongWithANewName() async throws {
+        let reader = try await open([[Self.rowing], [Self.sheSaid], [Self.waiting]]), session = reader.session
+        try await say("Ilse", 1, reader)
+        let before = session.project
+        var draft = RenameDraft(try id("Ilse", reader))
+        draft.name = "Signe"
+        for row in RenameList(draft, after: nil, in: reader.reading!, project: session.project, chapter: { _ in "" }).rows { if case .place(let one) = row { draft.answers[one.id] = .change } }
+        let list = RenameList(draft, after: nil, in: reader.reading!, project: session.project) { _ in "" }
+        // "I" is no name of hers, so it is in nobody's reach.
+        #expect(!reader.reading!.record.entities.contains { entity in entity.isCalled("I") || entity.mentions.contains { $0.passage.quote.string == "I" } })
+        try await session.rename(list, undoName: "Rename", keeping: "Before")
+        try await rest(reader)
+        let text = session.project.sections[section(1, reader)]!.plainText.trimmingCharacters(in: .newlines)
+        #expect(text == Self.rowing && session.project.decisions.first { $0.kind == .toldBy }?.names == ["Signe"])
+        try await wait { reader.reading!.record.entities.contains { $0.label == "Signe" } }
+        #expect(voices(reader) == ["Signe", "-", "Signe"])
+        try await undo(reader)
+        #expect(session.project.decisions == before.decisions && voices(reader) == ["Ilse", "-", "Ilse"])
+    }
+
+    @Test func itGoesAlongWhenTwoAreOneAndBack() async throws {
+        let reader = try await open([[Self.rowing], [Self.sheSaid + " They saw Mara row."], [Self.waiting]])
+        try await say("Ilse", 1, reader)
+        try reader.join(try id("Ilse", reader), with: try id("Mara", reader))
+        try await rest(reader)
+        #expect(voices(reader) == ["Mara", "-", "Mara"])
+        try await undo(reader)
+        #expect(voices(reader) == ["Ilse", "-", "Ilse"])
+    }
+
+    @Test func itGoesAlongWhenOneIsTwoAndBack() async throws {
+        let reader = try await open([[Self.rowing], ["They saw Tobin row. The rain went on. They saw Tobin swim. Nobody called Tobin back."], [Self.waiting]])
+        try await say("Tobin", 1, reader)
+        let first = try id("Tobin", reader)
+        var separation = try #require(reader.separation(of: first))
+        separation.say(0, at: [0])
+        separation.say(1, at: Array(1..<separation.places.count))
+        let people = try reader.keep(separation)
+        try await rest(reader)
+        #expect(reader.reading!.narration.tellers.map(\.who) == [.item(first)] && people.contains(first))
+        // Whoever is new may be the one who tells it, and then they are one again.
+        try reader.keep(teller: try #require(people.first { $0 != first }), of: section(1, reader))
+        try await rest(reader)
+        #expect(reader.reading!.narration.tellers.map(\.who) == [.item(people.first { $0 != first }!)])
+        try reader.join(first, with: people.first { $0 != first }!)
+        try await rest(reader)
+        #expect(voices(reader) == ["Tobin", "-", "Tobin"] && reader.lostAnswers.isEmpty)
+    }
+
+    // MARK: Older versions
+
+    @Test func itIsThereInAnOlderVersionToo() async throws {
+        let reader = try await open([[Self.rowing], [Self.waiting], [Self.sheSaid]]), session = reader.session
+        _ = try await session.saveVersion(named: "First")
+        let first = try #require(await session.versions().versions.first { $0.version.name == "First" })
+        try await say("Ilse", 1, reader)
+        try await sayApart(2, reader)
+        try reader.session.type(Self.waiting + " ", replacing: 0..<0, in: section(1, reader))
+        _ = try await session.restore(session.contents(of: first.version), undoName: "Back", keeping: "Before")
+        try await rest(reader)
+        #expect(voices(reader) == ["Ilse", "2", "-"])
+        #expect(session.project.sections[section(1, reader)]!.plainText.trimmingCharacters(in: .newlines) == Self.rowing)
+    }
+
+    /// In the old version she isn't there at all. What was said of her isn't lost in silence.
+    @Test func whoeverIsNotInTheOlderVersionIsShownAsLost() async throws {
+        let reader = try await open([[Self.rowing], [Self.waiting], ["The rain went on."]]), session = reader.session
+        _ = try await session.saveVersion(named: "First")
+        let first = try #require(await session.versions().versions.first { $0.version.name == "First" })
+        try reader.session.type(Self.sheSaid + " ", replacing: 0..<0, in: section(3, reader))
+        try await rest(reader)
+        try await say("Ilse", 1, reader)
+        _ = try await session.restore(session.contents(of: first.version), undoName: "Back", keeping: "Before")
+        try await rest(reader)
+        #expect(voices(reader) == ["1", "1", "-"] && reader.lostAnswers.map(\.meaning) == [.teller])
+        try await undo(reader)
+        #expect(voices(reader) == ["Ilse", "Ilse", "-"] && reader.lostAnswers.isEmpty)
+    }
+}

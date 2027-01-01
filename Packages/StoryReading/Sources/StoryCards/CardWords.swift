@@ -1,6 +1,7 @@
 import Foundation
 import StoryFacts
 import StoryMemory
+import StoryReading
 
 /// What the cards say, in the one language the app speaks so far. Another language is another table like this one.
 enum CardWords {
@@ -90,6 +91,15 @@ enum CardWords {
 
     /// "Mr. Pell’s", also after an s.
     static func whose(_ name: String) -> String { "\(name)’s" }
+
+    /// What was said of a chapter and not of any words. Nil for everything else.
+    static func lost(_ answer: LostAnswer) -> String? {
+        switch answer.meaning {
+        case .teller: answer.gone == nil ? "You said they are the narrator" : "You said they tell a chapter that is gone"
+        case .otherTeller: "You said somebody else tells a chapter that is part of another one now"
+        case .fact, .mention, .anchor, .realHistory, .countedFrom, .sameTime: nil
+        }
+    }
 
     static func quoted(_ words: String) -> String { "“\(words)”" }
 }
