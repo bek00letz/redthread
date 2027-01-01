@@ -28,7 +28,7 @@ struct ServiceTests {
     @Test(arguments: Service.known) func aKnownServiceHasAllItsWords(_ service: Service) throws {
         let words = try #require(service.words)
         #expect(!words.models.isEmpty && words.lookedUp > Date(timeIntervalSince1970: 1_790_000_000))
-        for text in [words.cost, words.promise, words.toCheck, words.wrongKey, words.notAllowed].compactMap(\.self) {
+        for text in [words.cost, words.payment, words.promise, words.toCheck, words.wrongKey, words.notAllowed].compactMap(\.self) {
             #expect(text.hasSuffix(".") && !text.contains("!") && text.first?.isUppercase == true, "\(text)")
         }
         #expect(!words.keyStarts.isEmpty)

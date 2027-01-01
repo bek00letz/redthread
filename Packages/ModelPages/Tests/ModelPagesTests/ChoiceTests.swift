@@ -150,7 +150,7 @@ import Testing
         let words = try #require(service.words)
         let consent = Consent(Invented.book, to: AddedModel(OnlineCard(id: "lamp"), at: service), for: [.ties], Invented.waiting[.ties]!)
         let page = Shown(ConsentPage(consent, Invented.waiting, Bench().models, example: { nil }, onDone: { _ in }, onCancel: {}))
-        #expect(page.says(words.promise) && page.says("Looked up on"))
+        #expect(page.says(words.payment) && page.says(words.promise) && page.says("Looked up on"))
         #expect(page.says("Read it on their site"))
         #expect(page.says("Open the page for keys") == (words.toCheck != nil))
         if let check = words.toCheck { #expect(page.says(check)) }
@@ -160,6 +160,7 @@ import Testing
     @Test func googlesQuestionSpeaksOfUnpaidKeys() {
         let consent = Consent(Invented.book, to: AddedModel(OnlineCard(id: "lamp"), at: Invented.google), for: [.ties], Invented.waiting[.ties]!)
         for words in ["With an unpaid key", "people may read it", "European Economic Area", "can’t see which kind", "“Plan”"] { #expect(consent.promise.text.contains(words)) }
+        #expect(consent.tokens.contains("With a paid key you pay Google"))
         #expect(Consent(Invented.book, to: AddedModel(OnlineCard(id: "lamp"), at: Invented.copy), for: [.ties], Invented.waiting[.ties]!).promise.text.hasPrefix("We don’t know"))
     }
 }

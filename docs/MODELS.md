@@ -309,6 +309,15 @@ public protocol LanguageModel: Sendable {
 
 **A model on a Mac with 16 GB.** A model of 8 billion parts takes about 5 GB and fits. One of 14 takes 9 and is tight. One of 30 takes 19 and doesn't. LM Studio says that those under 7 often can't keep to a form. So 8 is the size to try. The app warns before a model that is too big, asks one question at a time, and lets the model go when reading is done. It waits when memory is short. Ollama cuts to about 4,000 tokens on such a Mac unless told otherwise, so the app sets it, and checks how much was really read.
 
+**Ollama and LM Studio, looked up on 1 January 2027 and not built yet.** Neither was asked anything.
+
+- **The right.** macOS has one right for going out (`network.client`), and a connection to this Mac needs it too. It can't be held to this Mac by macOS, only by our code. The helper has it already, so nothing changes: the app itself still has none. An unencrypted connection is allowed to 127.0.0.1 and nowhere else (tried on macOS 27.2 at an empty port). The Mac's proxy has to be left out of it, or a question could leave through that.
+- **[Ollama](https://docs.ollama.com/api/tags)** answers at 127.0.0.1:11434 under `/api/tags` and `/api/chat`. A model that runs on its servers has `remote_host` in the list. The helper looks there right before each question, and only a model without it needs no yes and isn't in "What was sent". `num_ctx` has to be the same each time, or it loads the model again. `truncate: false` should make a text that is too long an error instead of cutting it. `think: false` goes only to models that list "thinking". Its errors are `{"error": "…"}`, a sentence and no code.
+- **[LM Studio](https://lmstudio.ai/docs/developer/rest/list)** answers at 127.0.0.1:1234 under `/api/v1/models` and `/api/v1/chat`, with `store: false`. Nothing in its list or answer says [which computer](https://lmstudio.ai/docs/developer/core/lmlink) reads. So it always asks for a yes, like a service online.
+- **Nothing starts by itself.** "Add a model" looks for the two only while it is open. A list loads no model. One is loaded when the author picks it and presses Check.
+- **Reading** goes as with Apple's model, by itself and stopped by each key press. The first answer gets a minute more, because the model is loaded first.
+- **What fits:** the file's size and some room for the text, against the Mac's memory. Up to half of it is fine, up to seven tenths makes the Mac slow, more is too big. On 16 GB that is the 5, 9 and 19 GB above.
+
 ## 8. Order, and what is costly to change
 
 | | Step | What the author has after it |
