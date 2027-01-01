@@ -20,6 +20,8 @@ struct AuthorRules: Sendable {
     /// Which items use a name. Two of them share it.
     private(set) var owners: [String: [Int]] = [:]
     private(set) var same: [Pair] = []
+    /// The name they go by of two that the author made one, oldest first.
+    private(set) var headings: [(name: String, pair: Pair)] = []
     private(set) var different: Set<Pair> = []
     private(set) var onlyOne: Set<String> = []
     /// Pairs from an answer, not from an item. They speak of every mention of both names.
@@ -50,14 +52,17 @@ struct AuthorRules: Sendable {
         }
         for answer in answers {
             switch answer {
-            case .same(let one, let two, in: world):
+            case .same(let one, let two, in: world, let firstStays):
                 guard let one = note(one), let two = note(two), one != two else { continue }
                 different.remove(Pair(one, two))
                 answered.insert(Pair(one, two))
                 same.append(Pair(one, two))
+                headings.removeAll { $0.pair == Pair(one, two) }
+                if firstStays { headings.append((one, Pair(one, two))) }
             case .different(let one, let two, in: world):
                 guard let one = note(one), let two = note(two), one != two else { continue }
                 same.removeAll { $0 == Pair(one, two) }
+                headings.removeAll { $0.pair == Pair(one, two) }
                 answered.remove(Pair(one, two))
                 different.insert(Pair(one, two))
             case .onlyOne(let name, in: world):

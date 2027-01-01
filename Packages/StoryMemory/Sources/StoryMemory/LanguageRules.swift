@@ -115,6 +115,12 @@ public enum LanguageRules {
         return result
     }
 
+    /// How much alike two names sound, in any alphabet, from 0 to 1. Only for what to offer first, never to join anything.
+    public static func soundsAlike(_ one: String, _ two: String) -> Double {
+        func words(_ name: String) -> [[Character]] { name.split { !$0.isLetter }.map { Array(plainLatin(String($0))) }.filter { !$0.isEmpty } }
+        return words(one).flatMap { a in words(two).map { b in 1 - Double(distance(a, b)) / Double(max(a.count, b.count)) } }.max() ?? 0
+    }
+
     /// How many letters differ. Neither word may be empty.
     public static func distance(_ a: [Character], _ b: [Character]) -> Int {
         var row = Array(0...b.count)

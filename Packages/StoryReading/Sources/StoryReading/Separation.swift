@@ -206,9 +206,10 @@ extension BookReader {
     }
 
     /// Two of them are one again, or everybody with the name. What the author said about any of them holds for that one.
-    /// One undo.
-    /// - Parameter other: nil for everybody.
+    /// Two with different names become one in `joinNames`. One undo.
+    /// - Parameter other: who it is as well, and whose name stays. Nil for everybody with the name.
     public func join(_ id: ItemID, with other: ItemID? = nil) throws {
+        if let reading, let other, reading.record.sharedName(of: reading.current(id)) == nil { return try joinNames(id, with: other) }
         guard let reading, let entity = reading.entity(id), let shared = reading.record.sharedName(of: entity.id) else { throw AnswerProblem.notAnAnswer }
         let other = other.map(reading.current), name = reading.plainName(of: shared)
         let gone: Set<ItemID>, one: ItemID, separation: Separation?
@@ -313,7 +314,7 @@ extension Project {
             if self.item(one) == nil, let entity = record.entity(one) {
                 try addItem(entity, as: entity.kind == .known(.place) || item.foundAs == .place ? .place : .person)
             }
-            try joinItems(one, other)
+            try putTogether(one, item)
         }
     }
 }

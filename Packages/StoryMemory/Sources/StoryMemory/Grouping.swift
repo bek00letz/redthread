@@ -544,6 +544,14 @@ struct Grouping {
                 groups[kept].links[0].judgement = Judgement(.likely, [.mainName])
             }
         }
+        // What the author chose goes before the fullest name, and what they chose last before all.
+        for (name, _) in rules.headings {
+            guard let form = forms[name], let group = groups.firstIndex(where: { $0.links.contains { $0.form == form } }),
+                  let index = groups[group].links.firstIndex(where: { $0.form == form }), index > 0 else { continue }
+            var main = groups[group].links.remove(at: index)
+            (groups[group].links[0].judgement, main.judgement) = (main.judgement, groups[group].links[0].judgement)
+            groups[group].links.insert(main, at: 0)
+        }
     }
 
     private func score(_ form: Int) -> Int {

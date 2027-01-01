@@ -20,6 +20,8 @@ public struct StoryCard: Hashable, Sendable, Identifiable {
     public let question: CardQuestion?
     /// What the author can say about whoever this is.
     public let corrections: [Correction]
+    /// "This is the same person as…", if there is anybody else it could be. Whom is for `BookReading.sameAs(_:chapter:)`.
+    public let sameAs: String?
     /// What selected words can be added as.
     public let kinds: [Choice]
 
@@ -76,6 +78,8 @@ public struct StoryCard: Hashable, Sendable, Identifiable {
         public let corrections: [Correction]
         /// What sort of fact it can be said to be. Empty for a name.
         public let kinds: [Choice]
+        /// The name that Find looks for, where the row is about one.
+        public var name: String?
     }
 
     /// Where words are in the text as it is now.
@@ -127,11 +131,12 @@ extension StoryCard {
     ///   - lost: what the author said about words that are gone. Only what is about this one is shown.
     ///   - point: the section the author is at. What changes after it is shown apart.
     ///   - follow: where words of the reading are now.
+    ///   - times: how often Find finds a name in the whole project. Nil as long as nobody has counted.
     ///   - chapter: what a section is called in the sidebar.
     /// - Returns: nil if nobody in the reading is this one.
     public init?(
         _ id: ItemID, in reading: BookReading, questions: [BookQuestion], lost: [LostAnswer] = [], at point: SectionID? = nil,
-        follow: (Passage) -> FollowedPassage, chapter: (SectionID) -> String
+        follow: (Passage) -> FollowedPassage, times: (String) -> Int? = { _ in nil }, chapter: (SectionID) -> String
     ) {
         guard let entity = reading.entity(id) else { return nil }
         self.id = entity.id
@@ -223,24 +228,29 @@ extension StoryCard {
         let shared = reading.record.sharedName(of: entity.id)
         // "Old Tom" is over the card already. Of the names it is only "Tom".
         let names = shared == nil ? entity.names : entity.names.filter { name in entity.mentions.contains { $0.passage.quote.string.isSameName(as: name.text) } }
-        if !names.isEmpty { rows.append(.heading(names.count == 1 ? "Name" : "Names")) }
-        rows += names.enumerated().map { index, name in
+        let nameRows = names.enumerated().map { index, name -> Row in
             // Of all mentions only this name's, or the first one if it is written differently everywhere.
             let mention = entity.mentions.first { $0.passage.quote.string == name.text } ?? entity.mentions.first { $0.passage.quote.string.isSameName(as: name.text) }
             guard let mention else { return .note(name.text) }
             let there = place(mention.passage, mention.section)
+            // Of a name that several have, nobody can say how often it is theirs.
+            let line = CardWords.times(shared == nil ? times(name.text) : nil, first: there.chapter)
             return .words(Words(
-                id: .name(name.text), text: name.text, line: "First in \(there.chapter)", conclusion: nil,
+                id: .name(name.text), text: names.count == 1 ? line : name.text, line: names.count == 1 ? "" : line, conclusion: nil,
                 sentence: reading.sentence(around: mention.passage).map { $0.before + $0.words + $0.after } ?? name.text, place: there, alsoAt: [],
                 isLater: false, isAuthors: false,
                 corrections: index == 0 || !entity.isNamed || shared != nil ? [] : [
                     Correction(title: "\(CardWords.quoted(name.text)) is somebody else", answer: .who(.different(name.text, entity.label, in: entity.world))),
-                ], kinds: []
+                ], kinds: [], name: name.text
             ))
         }
+        // A single name is over the card already, so where it stands comes right below it.
+        if names.count > 1 { rows += [.heading("Names")] + nameRows } else if case .words? = nameRows.first { rows.insert(nameRows[0], at: 0) }
         let gone = lost.filter { $0.about == entity.id }.map { Row.lost(LostWords($0, in: reading, isOnCard: true)) }
         self.rows = rows + (gone.isEmpty ? [] : [.heading(CardWords.gone)] + gone)
 
+        // Of several with one name, each of the others has a line of its own below.
+        sameAs = shared == nil ? reading.sameAsTitle(entity.id) : nil
         // Who is only known by words such as "her father" is not known by a name that could be settled everywhere.
         // Of several with one name, only that can be said of the name: which one is which.
         if let shared {
