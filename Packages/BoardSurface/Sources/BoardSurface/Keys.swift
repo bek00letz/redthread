@@ -185,7 +185,7 @@ extension BoardView {
     /// Every thing. Threads go with the things they tie.
     public override func selectAll(_ sender: Any?) {
         endNudge()
-        setPicked(Set(plan.ids), tells: true)
+        setPicked(Set(plan.readingOrder), tells: true)
     }
 
     // MARK: Moving

@@ -42,6 +42,10 @@ struct FaceDrawing {
             case .name: name(card, rect, colors, zoom)
             case .sign: icon(card.icon, in: rect, ink(card, colors), size: min(size.height * 0.6, size.width * 0.6))
             }
+            if let mark = card.mark {
+                look.color(mark).setFill()
+                NSBezierPath(roundedRect: CGRect(x: rect.maxX - 13, y: rect.minY + rect.height * 0.25, width: 5, height: rect.height * 0.5), xRadius: 2.5, yRadius: 2.5).fill()
+            }
         }
     }
 
@@ -90,7 +94,7 @@ struct FaceDrawing {
 
     private func words(_ card: BoardCard, _ rect: CGRect, _ colors: CardColors) {
         let ink = ink(card, colors), quiet = card.isOpenPlace ? look.ink : card.ended == nil ? colors.quiet : colors.ink
-        let lines = CardLines(card, in: rect.size), inside = rect.insetBy(dx: CardLines.edge, dy: 0)
+        let lines = CardLines(card, in: rect.size), inside = CGRect(x: rect.minX + CardLines.edge, y: rect.minY, width: rect.width - 2 * CardLines.edge - (card.mark == nil ? 0 : CardLines.mark), height: rect.height)
         var top = lines.top
         if lines.showsKind {
             icon(card.icon, in: CGRect(x: inside.minX, y: top, width: 14, height: 14), quiet, size: 11)
@@ -106,7 +110,7 @@ struct FaceDrawing {
         let ink = ink(card, colors), size = min(11 * textSize / zoom, rect.height * 0.5), edge = min(12, rect.height * 0.16)
         let sign = size * 1.15, middle = rect.midY
         if card.showsKind { icon(card.icon, in: CGRect(x: rect.minX + edge, y: middle - sign / 2, width: sign, height: sign), ink, size: sign * 0.9) }
-        let start = rect.minX + edge + (card.showsKind ? sign * 1.3 : 0), font = NSFont.systemFont(ofSize: size, weight: .semibold), room = rect.maxX - edge - start
+        let start = rect.minX + edge + (card.showsKind ? sign * 1.3 : 0), font = NSFont.systemFont(ofSize: size, weight: .semibold), room = rect.maxX - edge - start - (card.mark == nil ? 0 : CardLines.mark)
         var name = card.name
         // A first name says more than a name cut off.
         if let short = card.shortName, NSAttributedString(string: name, attributes: [.font: font]).size().width > room { name = short }
@@ -136,7 +140,7 @@ struct FaceDrawing {
 
 /// What of a card there is room for. The name always, over two lines when it is long, then the kind, then the line below.
 struct CardLines: Equatable {
-    static let edge: CGFloat = 12
+    static let edge: CGFloat = 12, mark: CGFloat = 8
     @MainActor static let nameFont = NSFont.systemFont(ofSize: 14, weight: .semibold)
 
     var showsKind = false
@@ -151,7 +155,7 @@ struct CardLines: Equatable {
         if card.showsKind, height + 16 <= room { showsKind = true; height += 16 }
         if !last.isEmpty, height + 16 <= room { below = last; height += 16 }
         let width = NSAttributedString(string: card.name, attributes: [.font: Self.nameFont]).size().width
-        if width > size.width - 2 * Self.edge, height + 17 <= room { name += 17; height += 17 }
+        if width > size.width - 2 * Self.edge - (card.mark == nil ? 0 : Self.mark), height + 17 <= room { name += 17; height += 17 }
         top = (size.height - height) / 2
     }
 }
@@ -205,10 +209,11 @@ final class Faces {
 
     /// From far away all cards of a kind look the same, and share one picture.
     private struct Sign: Hashable {
-        var icon: String, color: NSColor, isEnded: Bool, isOpenPlace: Bool, size: CGSize, scale: CGFloat
+        var icon: String, color: NSColor, isEnded: Bool, isOpenPlace: Bool, size: CGSize, scale: CGFloat, mark: BoardThread.Style.Color?
 
         init(_ face: BoardThing.Face, _ size: CGSize, _ scale: CGFloat) {
             (self.size, self.scale) = (size, scale)
+            if case .card(let card) = face { mark = card.mark }
             switch face {
             case .card(let card): (icon, color, isEnded, isOpenPlace) = (card.icon, card.color, card.ended != nil, card.isOpenPlace)
             case .drawing(let drawing): (icon, color, isEnded, isOpenPlace) = (drawing.icon, drawing.color, false, false)

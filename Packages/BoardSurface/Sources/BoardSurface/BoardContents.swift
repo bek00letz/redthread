@@ -15,6 +15,8 @@ public struct BoardContents {
     public var things: [BoardThing]
     /// Always behind the things. A thread to something that isn't there isn't shown.
     public var threads: [BoardThread]
+    /// The things are in the order one reads them, which is then also the one in front. Otherwise they are read row by row.
+    public var isInOrder = false
 
     public init(things: [BoardThing] = [], threads: [BoardThread] = []) {
         self.things = things
@@ -46,6 +48,8 @@ public struct BoardThing: Identifiable {
         self.isFixed = isFixed
         self.sizing = sizing
     }
+
+    var isDecoration: Bool { if case .drawing(let drawing) = face { drawing.isDecoration } else { false } }
 
     /// Whether it is drawn the same, wherever it is.
     func looksLike(_ other: BoardThing) -> Bool {
@@ -84,10 +88,12 @@ public struct BoardCard: Equatable {
     public var ended: String?
     /// Someone implied and never named, who keeps an open place.
     public var isOpenPlace: Bool
+    /// The colour of the line that belongs to it, as a short bar at its edge.
+    public var mark: BoardThread.Style.Color?
 
     public init(
         _ name: String, shortName: String? = nil, detail: String = "", kind: String, showsKind: Bool = true, icon: String, color: NSColor, ended: String? = nil,
-        isOpenPlace: Bool = false
+        isOpenPlace: Bool = false, mark: BoardThread.Style.Color? = nil
     ) {
         self.name = name
         self.shortName = shortName
@@ -98,6 +104,7 @@ public struct BoardCard: Equatable {
         self.color = color
         self.ended = ended
         self.isOpenPlace = isOpenPlace
+        self.mark = mark
     }
 
     /// Room for all three lines.
@@ -118,6 +125,8 @@ public struct BoardDrawing {
     public var kind = "card"
     /// It stays what it is from far away, and no plate with its icon takes its place. For what is small already, and for words in the open.
     public var isAlwaysDrawn = false
+    /// Only words or a mark on the ground, such as a heading: the pointer goes through it, and VoiceOver hears of it elsewhere.
+    public var isDecoration = false
     /// Draws into the current graphics context, in points of the board, from the top left. Expected to be quick.
     public var draw: @MainActor (CGRect) -> Void
 
@@ -152,7 +161,7 @@ public struct BoardThread: Identifiable, Equatable {
     }
 
     public struct Style: Equatable {
-        public enum Color: Equatable { case red, ink, own(NSColor) }
+        public enum Color: Hashable { case red, ink, own(NSColor) }
         public var color: Color
         public var width: CGFloat
         public var isDashed: Bool

@@ -24,6 +24,9 @@ enum Hit: Equatable {
 /// Where everything is at this moment, also while it moves, and what is where.
 struct Plan {
     let ids: [BoardID]
+    /// Headings and marks on the ground, which nobody can take hold of.
+    let decorations: Set<Int>
+    private let isInOrder: Bool
     private let homes: [CGRect]
     private(set) var frames: [CGRect]
     let threads: [BoardThread]
@@ -80,13 +83,15 @@ struct Plan {
     ///   - width: what the words of a thread need, in one line.
     ///   - old: what was shown until now. A thread that was there goes on from how it looked.
     init(
-        things: [(id: BoardID, frame: CGRect)] = [], threads: [BoardThread] = [], textSize: CGFloat = 1, after old: Plan? = nil,
+        things: [(id: BoardID, frame: CGRect)] = [], threads: [BoardThread] = [], decorations: Set<BoardID> = [], isInOrder: Bool = false, textSize: CGFloat = 1, after old: Plan? = nil,
         width: (String) -> CGFloat = { CGFloat($0.count) * 6 }
     ) {
         self.textSize = textSize
         widths = threads.map { $0.label.map(width) ?? 0 }
         isTight = threads.map { _ in false }
         ids = things.map(\.id)
+        self.isInOrder = isInOrder
+        self.decorations = decorations.isEmpty ? [] : Set(things.indices.filter { decorations.contains(things[$0].id) })
         homes = things.map(\.frame.standardized)
         frames = homes
         self.threads = threads
@@ -549,7 +554,7 @@ struct Plan {
     func hit(_ place: CGPoint, _ camera: Camera) -> Hit {
         if let id = threadWithLoop(at: place, camera) { return .thread(id) }
         let there = camera.toBoard(place)
-        if let index = frames.lastIndex(where: { $0.contains(there) }) { return .thing(ids[index]) }
+        if let index = frames.indices.last(where: { frames[$0].contains(there) && !decorations.contains($0) }) { return .thing(ids[index]) }
         // Beside its line a word is still the line's.
         if let index = threads.indices.last(where: { wholeWords($0, zoom: camera.zoom)?.rect.contains(there) == true }) { return .thread(threads[index].id) }
         let room: CGFloat = 22, reach = room / camera.zoom
@@ -560,7 +565,7 @@ struct Plan {
         }
         if let thread, thread.far <= max(5, (self.thread(thread.id)?.style.width ?? 0) * camera.zoom / 2) { return .thread(thread.id) }
         var nearest: (index: Int, far: CGFloat)?
-        for (index, frame) in frames.enumerated() {
+        for (index, frame) in frames.enumerated() where !decorations.contains(index) {
             let shown = camera.toView(frame), far = hypot(shown.midX - place.x, shown.midY - place.y)
             let isNear = abs(shown.midX - place.x) <= max(shown.width / 2, room) && abs(shown.midY - place.y) <= max(shown.height / 2, room)
             if isNear, far <= nearest?.far ?? .infinity { nearest = (index, far) }
@@ -571,8 +576,9 @@ struct Plan {
 
     /// Row by row, the way one reads.
     var readingOrder: [BoardID] {
+        if isInOrder { return ids.indices.filter { !decorations.contains($0) }.map { ids[$0] } }
         var rows: [(low: CGFloat, things: [Int])] = []
-        for index in frames.indices.sorted(by: { (frames[$0].minY, frames[$0].minX) < (frames[$1].minY, frames[$1].minX) }) {
+        for index in frames.indices.filter({ !decorations.contains($0) }).sorted(by: { (frames[$0].minY, frames[$0].minX) < (frames[$1].minY, frames[$1].minX) }) {
             if let row = rows.last, frames[index].midY < row.low {
                 rows[rows.count - 1].things.append(index)
             } else {
