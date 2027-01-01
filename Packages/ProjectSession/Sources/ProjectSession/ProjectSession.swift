@@ -145,6 +145,7 @@ public final class ProjectSession {
     let journalFolder: URL?
     private let unsettledJournals: [URL]
     private var recording: Task<Void, Never>?
+    private var journalTurn = 0
     private var isMemoryUnsaved = false
     private var pending: Task<Void, Never>?
     private var isClosed = false
@@ -629,7 +630,7 @@ public final class ProjectSession {
         let task = Task {
             await earlier?.value
             if isClosed { return }
-            await journal.plan(removing: pictures, in: package, from: before, to: after, for: isUnnamed ? nil : package.location)
+            await journal.plan(removing: pictures, in: journalState(), from: before, to: after)
         }
         recording = task
         await task.value
@@ -699,7 +700,7 @@ public final class ProjectSession {
                     at: folders.draftFolder(project.id), withIntermediateDirectories: true
                 )
             }
-            try await journal.record(package, for: isUnnamed ? nil : package.location)
+            try await journal.record(journalState())
             recordedProject = package.project
             recordedState = package.savedState
             heldFromBefore = nil
@@ -717,9 +718,33 @@ public final class ProjectSession {
     /// A copy to save in the background, already in the journal, so that a crash during the save finds its way back.
     public func snapshot() async -> ProjectPackage {
         await flush()
+        return copy()
+    }
+
+    private func copy() -> ProjectPackage {
         var copy = package
         copy.picturesInUndo = { [history] in history.pictures }
         return copy
+    }
+
+    /// The same at once, for AppKit. A save has to begin in the call that asks for it: one that comes back later is not let in
+    /// again, and closing the window waits for it with the whole app.
+    public func copyToSave() -> CopyToSave {
+        let state = journalState(), draft = isUnnamed ? folders.draftFolder(project.id) : nil
+        let recording = Task.detached(priority: .userInitiated) { [journal, isEditable, isClosed] in
+            guard isEditable, !isClosed else { return }
+            // The folder says that this journal belongs to a project without a file.
+            if let draft { try? FileManager.default.createDirectory(at: draft, withIntermediateDirectories: true) }
+            // If this fails, the next `flush` fails as well, and says so.
+            try? await journal.record(state)
+        }
+        return CopyToSave(package: copy(), recording: recording)
+    }
+
+    /// What the journal is to have, and which of two was taken later.
+    private func journalState() -> JournalKeeper.State {
+        journalTurn += 1
+        return JournalKeeper.State(turn: journalTurn, package: package, url: isUnnamed ? nil : package.location)
     }
 
     /// Whether everything here would survive if the app were gone now: it is in the file or in the journal, also in the
@@ -784,14 +809,28 @@ public final class ProjectSession {
         try await saveUnnamed(await self.snapshot())
     }
 
-    private func saveUnnamed(_ snapshot: ProjectPackage) async throws {
+    private func saveUnnamed(_ snapshot: ProjectPackage) async throws { savedUnnamed(try await writingUnnamed(snapshot).value) }
+
+    /// The same for AppKit, which may keep the main thread waiting until it is done. Whoever calls this brings the end of it there
+    /// in the way AppKit has for that, and hands it to `savedUnnamed`. Nil if there is nothing to save this way.
+    public func startSavingUnnamed() -> Task<ProjectPackage, any Error>? {
+        guard isUnnamed, isEditable else { return nil }
+        let copy = copyToSave()
+        return writingUnnamed(copy.package, after: copy.recording)
+    }
+
+    private func writingUnnamed(_ copy: ProjectPackage, after recording: Task<Void, Never>? = nil) -> Task<ProjectPackage, any Error> {
         let url = folders.draftFile(project.id), file = self.file
-        let result = try await Task.detached(priority: .utility) {
+        return Task.detached(priority: .utility) {
+            await recording?.value
             try FileManager.default.createDirectory(
                 at: url.deletingLastPathComponent(), withIntermediateDirectories: true
             )
-            return try file.write(snapshot, to: url, isNewPlace: false)
-        }.value
+            return try file.write(copy, to: url, isNewPlace: false)
+        }
+    }
+
+    public func savedUnnamed(_ result: ProjectPackage) {
         // Given a name while this was being written: that file is the one that counts.
         if isUnnamed, !isClosed { saved(result, isNamed: false) }
     }

@@ -135,6 +135,42 @@ final class WindowTests: AppTestCase {
         XCTAssertEqual(text, "Not named yet. And more.\n")
     }
 
+    /// The app saves by itself a while after the last letter. Closing waits for that, and must not wait forever.
+    func testABookThatSavedItselfCloses() {
+        for (round, pause) in [0.0, 2, 30].enumerated() {
+            launch("saved itself \(round)", fresh: true, ["RehearsalSample": "cast"])
+            page.click()
+            app.typeKey(.downArrow, modifierFlags: .command)
+            app.typeText(" Kept by itself.")
+            Thread.sleep(forTimeInterval: pause)
+            app.typeKey("w", modifierFlags: .command)
+            assertGoes(app.windows["The Salt Ferry"], "The book, \(pause) seconds after writing")
+            app.typeKey("q", modifierFlags: .command)
+            XCTAssertTrue(app.wait(for: .notRunning, timeout: 15), "It didn't quit, \(pause) seconds after writing")
+        }
+    }
+
+    /// The second click comes while the book is being saved because of the first.
+    func testClosingTwiceAtOnceCloses() {
+        launch("closed twice", fresh: true, ["RehearsalSample": "cast"])
+        page.click()
+        app.typeText("Once more. ")
+        app.windows.firstMatch.buttons[XCUIIdentifierCloseWindow].doubleClick()
+        assertGoes(app.windows["The Salt Ferry"], "The book")
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 15))
+    }
+
+    func testAProjectWithoutANameThatSavedItselfStillAsks() {
+        launch("unnamed saved itself")
+        app.typeText("Not named yet.")
+        Thread.sleep(forTimeInterval: 30)
+        app.typeKey("w", modifierFlags: .command)
+        assertComes(app.windows.firstMatch.sheets.firstMatch, "The question whether to keep it")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertEqual(text, "Not named yet.\n")
+    }
+
     func testAProjectTheAuthorDeletesDoesNotComeBack() {
         launch("deleting")
         app.typeText("Not wanted.")
