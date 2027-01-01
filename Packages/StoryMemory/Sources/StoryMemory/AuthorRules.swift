@@ -90,6 +90,24 @@ struct AuthorRules: Sendable {
         return key
     }
 
+    /// Whether the author said anything about this name.
+    func knows(_ name: String) -> Bool { names.contains(name) || notNames.contains(name) }
+
+    /// What the author said about "Wardens" was said about "the Wardens of the North", if it was only ever written there. An
+    /// answer about the longer name itself comes first.
+    /// - Parameter isOnly: no other name begins like this one, so they are the same and not only of one kind.
+    mutating func carry(_ short: String, to longer: String, isOnly: Bool) {
+        guard !knows(longer) else { return }
+        if notNames.contains(short) { notNames.insert(longer); return }
+        kinds[longer] = kinds[short]
+        guard isOnly, !different.contains(Pair(short, longer)) else { return }
+        names.append(longer)
+        same.append(Pair(short, longer))
+        owners[longer] = owners[short]
+        for index in items.indices where items[index].names.contains(short) { items[index].names.append(longer) }
+        if onlyOne.contains(short) { onlyOne.insert(longer) }
+    }
+
     private static func names(of item: StoryItem) -> [String] {
         [item.name.string] + item.otherNames.map(\.text.string) + item.absorbed.flatMap(names)
     }

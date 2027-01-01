@@ -1,0 +1,51 @@
+# ridge | phrases | calm | en
+By noon they could see the {l:ridge|Giants of the West}, grey and flat as cut paper. {p:ottilie|Ottilie} had crossed them twice as a girl. “Nobody crosses in March,” said {p:brand|Brand}.
+
+It took four days to climb the {l:ridge|Giants of the West}, and on the fifth {p:ottilie|Ottilie} slept in a real bed.
+
+# water | phrases | calm | en
+The road ended at the {l:water|Long Water}. A boy sold eels there, and beyond the {l:water|Long Water} lay nothing anybody had a name for. “Eels,” said the boy. “Fresh eels.”
+
+# gate | phrases | calm | en
+They went in by {l:gate|Saint Orla’s Gate}, because {l:gate|Saint Orla’s Gate} was the only one nobody watched. {p:tamsin|Tamsin} held the lamp.
+
+# duke | phrases | dark | en
+The {p:duke|Duke of Vell} had been dead a week before anyone told the servants. {p:corvin|Corvin} washed the body. “He was cold long before that,” said {p:corvin|Corvin}.
+
+The {p:duke|Duke of Vell} left eleven clocks and no heir.
+
+# thrones | phrases | calm | en
+The {p:king|King of Spain} and the {p:queen|Queen of Denmark} sat at either end of the table and passed the salt by way of a footman. {p:edda|Edda} carried the soup. “More salt,” said {p:edda|Edda}, to nobody.
+
+# quoted | phrases | calm | en
+People called that stretch of shore “the {l:teeth|Teeth of the Widow}”, and no boat went near it after dark. {p:hamo|Hamo} did. “Once,” said {p:hamo|Hamo}.
+
+# sisters | phrases | dark | en
+No one would say what the {o:sisters|Daughters of the Ash} wanted. They came at dusk and stood by the well. In spring the {o:sisters|Daughters of the Ash} had taken a goat. “Only a goat,” said {p:wilmot|Wilmot}.
+
+# inn | phrases | calm | en
+They drank at the {l:inn|Hound and the Kettle} until the lamps went out. {p:jory|Jory} paid. The {l:inn|Hound and the Kettle} had a green door, and {p:jory|Jory} never found it sober.
+
+# two | phrases | calm | en
+{p:mabyn|Mabyn} of {l:trewen|Trewen} had a brother in the navy. They had all lived in {l:trewen|Trewen}. “Write to him,” said {p:mabyn|Mabyn}. In {l:trewen|Trewen} nobody wrote.
+
+# sides | phrases | dark | en
+Between the Hungarian and the Pole there was one blanket. On the Saturday of the fair it rained. By the First of May both were dead, and {p:lunete|Lunete} had the blanket. “It was warm,” said {p:lunete|Lunete}.
+
+# once | phrases | calm | en
+He knew about the Battle of Hastings and the Act of Union, and not much else. “Dates,” said {p:osric|Osric}. The Angel of Death, his aunt told him, has no patience with dates, and no angel has.
+
+# doctor | phrases | calm | en
+{p:benet|Captain Benet} of the {o:petrel|Petrel} dined with the Doctor and the Major. “Mutton,” said {p:benet|Benet}. The {o:petrel|Petrel} sailed without him. Nobody missed the {o:petrel|Petrel}.
+
+# house | phrases | dark | en
+She was born in the {l:house|House in the Reeds}. Her mother never spoke of the {l:house|House in the Reeds}, and when it burned she only asked about the piano. “The piano,” said {p:ysolde|Ysolde}. “Well.”
+
+# short | phrases | calm | en
+From the harbour you could see the {l:crowns|Crowns of Morrow}, white until June. “We climbed the {l:crowns|Crowns} once,” said {p:piran|Piran}. Nobody climbed the {l:crowns|Crowns} now. {p:piran|Piran} had the map of the {l:crowns|Crowns of Morrow} over his bed.
+
+# german | phrases | calm | de
+Der Herzog von Vell war tot. Die Herren der Berge kamen nicht. „Der Regen der Nacht“, sagte {p:tilde|Tilde}, „war kalt.“ {p:tilde|Tilde} schloss das Fenster.
+
+# french | phrases | calm | fr
+Les Gardiens du Nord dormaient encore. « Attends », dit {p:odile|Odile}. Le Roi de la Mer, c’est un conte. {p:odile|Odile} éteignit la lampe.

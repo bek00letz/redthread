@@ -230,9 +230,11 @@ public struct MemoryReader: Sendable {
             if Task.isCancelled { return }
             let language = piece.request.language.description, here = blocks[piece.blocks]
             let roles = Set(here.map(\.role)) == [.text] ? "" : here.map(\.role.rawValue).joined(separator: " ")
-            let passage = ReadingCache.fingerprint(language, piece.request.passage), by = eyes.fingerprint(language) + roles
+            // Italics may show a name, and the words alone don't say where they are.
+            let italics = here.contains { !$0.emphasised.isEmpty } ? here.map { $0.emphasised.map { "\($0.lowerBound)-\($0.upperBound)" }.joined(separator: ",") }.joined(separator: " ") : ""
+            let passage = ReadingCache.fingerprint(language, piece.request.passage), by = eyes.fingerprint(language) + roles + italics
             cache.seen[piece.key] = known[piece.key].flatMap { $0.passage == passage && $0.by == by ? $0 : nil }
-                ?? ReadingCache.Seen(passage: passage, by: by, names: eyes.look(at: here))
+                ?? ReadingCache.Seen(passage: passage, by: by, eyes.look(at: here))
         }
     }
 
@@ -249,10 +251,10 @@ public struct MemoryReader: Sendable {
             let pieces = pieces.filter { text($0) == one }
             var ordinary: Set<String> = []
             for piece in pieces { for block in blocks[piece.blocks] { for word in block.words where word.isLowercase { ordinary.insert(word.key) } } }
-            let signs = pieces.map { seen[$0.key]?.names ?? [:] }
-            let choice = NameChoice(signs, language: one.language.description, ordinary: ordinary)
-            for (piece, signs) in zip(pieces, signs) where !signs.isEmpty {
-                add(one.world, Claim(blocks: piece.blocks, suggestion: Suggestion(names: choice.names(in: signs)), isFromRules: true))
+            let looks = pieces.map { seen[$0.key]?.look ?? NameFinder.Look() }
+            let choice = NameChoice(looks, language: one.language.description, ordinary: ordinary)
+            for (piece, look) in zip(pieces, looks) where !look.isEmpty {
+                add(one.world, Claim(blocks: piece.blocks, suggestion: Suggestion(names: choice.names(in: look)), isFromRules: true))
             }
             passedOver.formUnion(choice.passedOver)
         }
