@@ -129,6 +129,8 @@ extension FactLanguage {
             // With one of these the place is only looked at, thought of, told about, or part of what somebody is.
             "elsewhere": list("about of from for looked looks stared stares pointed points remembered remembers recalled recalls dreamed dreamt dreams missed "
                 + "misses read reads wrote writes lived lives worked works born raised grew grows used"),
+            // What somebody does for years, wherever they are at the moment.
+            "lasting": list("lived lives worked works grew grows used owned owns loved loves hated hates feared fears wrote writes died dies"),
             "became": list("became become becomes"),
             // After one of these stands somebody it isn't true of. "But" is one only after a word for everybody.
             "except": list("except save unlike excluding besides"),

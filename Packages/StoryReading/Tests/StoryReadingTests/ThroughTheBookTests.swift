@@ -1,5 +1,7 @@
 import PracticeBook
 import ProjectModel
+import ProjectSession
+import StoryCards
 import StoryFacts
 import StoryMemory
 import StoryTime
@@ -47,13 +49,13 @@ struct ThroughTheBookTests {
         #expect(ilse.count == 2)
     }
 
-    /// "He" and "she" say that somebody is there only right after they did something themselves.
+    /// Named once is enough for whoever does something there. A "he" or "she" says nothing.
     @Test(arguments: [
-        ("Ilse came in. She sat down.", true), ("Ilse came in, and she sat down.", true), ("Ilse came in. Her coat was wet.", true),
-        ("They spoke of Ilse. She was never there.", false), ("Ilse came in. The rain went on. She sat down.", false),
-        ("The captain and Ilse were no friends. She despised him.", false), ("Ilse’s coat hung there. She had left it.", false), ("Ilse came in.", false),
-        ("Ilse was a baker. She wore a blue coat.", false), ("Ilse lived in Vell. She feared the sea.", false),
-    ]) func onlyWhoTheStoryStaysWith(_ text: String, _ isThere: Bool) async throws {
+        ("In the morning it rained, and Ilse walked down to the quay.", true), ("Ilse came in.", true), ("In the morning Ilse walked down to the quay.", true),
+        ("They spoke of Ilse. She was never there.", false), ("The captain and Ilse were no friends. She despised him.", false),
+        ("Ilse’s coat hung there. She had left it.", false), ("Ilse was a baker. She wore a blue coat.", false), ("Ilse lived in Vell.", false),
+        ("Ilse did not come.", false), ("If Ilse came in, they would stop.", false), ("Ilse had left.", false),
+    ]) func whoeverDoesSomethingIsThere(_ text: String, _ isThere: Bool) async throws {
         let reading = try await read([("One", [text, "Ilse rowed. Ilse fell."])])
         let stops = reading.follow(try id("Ilse", reading)).stops
         #expect(words(stops).count == (isThere ? 2 : 1))
@@ -99,5 +101,54 @@ struct ThroughTheBookTests {
     @Test func nobodyIsNowhere() async throws {
         let reading = try await read([("One", ["They spoke of Ilse. Tobin rowed. Tobin fell."])])
         #expect(reading.follow(try id("Ilse", reading)).stops.isEmpty)
+    }
+
+    // MARK: On the card
+
+    private func card(_ who: Who, _ reading: BookReading, at point: Int? = nil, showsAll: Bool = false) throws -> StoryCard {
+        let all = reading.project.outline.all
+        return try #require(StoryCard(
+            of: who, in: reading, questions: [], at: point.map { all[$0] }, showsAllScenes: showsAll, follow: { FollowedPassage(passage: $0, isBeingReadAgain: false) }
+        ) { id in "Chapter \(all.firstIndex(of: id)!)" })
+    }
+
+    private func lines(_ card: StoryCard) -> [String] {
+        card.rows.compactMap { row in
+            switch row {
+            case .scene(let scene): "\(scene.text) / \(scene.line)"
+            case .away(let words, _): words
+            case .allScenes(let count, let areShown): areShown ? "fewer" : "all \(count)"
+            default: nil
+            }
+        }
+    }
+
+    /// The last three up to where the author is, and with a click all of them.
+    @Test func theCardHasTheLastScenesBeforeThePoint() async throws {
+        let reading = try await read([
+            ("One", ["= The quay\n\nIlse took the oars. Tobin watched Ilse. Tobin fell."]), ("Two", ["Ilse danced. Ilse fell."]), ("Three", ["Ilse waited in Larkhouse. Ilse laughed."]),
+            ("Four", ["Ilse sat down. Ilse laughed."]), ("Five", ["Ilse came back. Ilse left."]),
+        ])
+        let ilse = try id("Ilse", reading), last = ["Ilse waited in Larkhouse. / Chapter 3 · Larkhouse", "Ilse sat down. / Chapter 4", "Ilse came back. / Chapter 5", "all 5"]
+        let first = ["Ilse took the oars. / Chapter 1 · The quay · with Tobin", "Ilse danced. / Chapter 2"]
+        #expect(try lines(card(ilse, reading)) == last && lines(card(ilse, reading, at: 5)) == last)
+        #expect(try lines(card(ilse, reading, at: 3)) == first + [last[0], "all 5"] && lines(card(ilse, reading, at: 0)) == first + [last[0], "all 5"])
+        let all = try card(ilse, reading, at: 3, showsAll: true)
+        #expect(lines(all) == first + last.prefix(3) + ["fewer"] && all.scenes.count == 5)
+        #expect(try card(ilse, reading).scenes == all.scenes, "⌘G goes through all of them")
+        let ids = all.rows.map(\.id)
+        #expect(Set(ids).count == ids.count && ids.firstIndex(of: .heading("In the book")).map { ids[$0 + 1] } == .name("Ilse"))
+        #expect(try lines(card(id("Tobin", reading), reading)).isEmpty, "One scene is where the name is")
+    }
+
+    @Test func aLongAbsenceIsSaidBetweenTheScenes() async throws {
+        let without = Array(repeating: "Tobin rowed. Tobin fell.", count: 6)
+        let reading = try await read([("One", ["Ilse came in. She sat down."] + without + ["Ilse danced. Ilse fell."] + without)])
+        #expect(try lines(card(id("Ilse", reading), reading)) == ["Ilse came in. / Chapter 1", "Away for 6 scenes", "Ilse danced. / Chapter 1", "Not in the 6 scenes after that"])
+    }
+
+    @Test func aPlaceHasWhoeverWasThere() async throws {
+        let reading = try await read([("One", ["Ilse waited in Larkhouse. Ilse laughed."]), ("Two", ["Tobin came back to Larkhouse. Tobin fell."])])
+        #expect(try lines(card(id("Larkhouse", reading), reading)) == ["Ilse waited in Larkhouse. / Chapter 1 · Ilse", "Tobin came back to Larkhouse. / Chapter 2 · Tobin"])
     }
 }

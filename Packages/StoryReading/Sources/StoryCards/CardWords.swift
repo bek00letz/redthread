@@ -35,6 +35,8 @@ enum CardWords {
 
     /// Over what becomes of a place after the point the author is at.
     static let later = "Later"
+    /// Over the scenes somebody is in.
+    static let inTheBook = "In the book"
     /// Over what the author said about words that are gone.
     static let gone = "No longer in the text"
     /// Over what they said about somebody nobody finds any more, though the words are there.
@@ -58,6 +60,14 @@ enum CardWords {
     static func concluded(from words: String) -> String { "Concluded from \(quoted(words))" }
     static func concluded(_ conclusion: Conclusion) -> String { "Concluded: \(conclusion.text)" }
     static func title(_ conclusion: Conclusion) -> String { conclusion.text.prefix(1).uppercased() + conclusion.text.dropFirst() }
+
+    /// "Tobin and Greta", "Tobin, Greta and 4 others"
+    static func some(_ names: [String]) -> String {
+        names.count <= 3 ? list(names) : list(names.prefix(2) + ["\(names.count - 2) others"])
+    }
+
+    /// Between two scenes, or after the last one.
+    static func away(_ scenes: Int, isLast: Bool) -> String { isLast ? "Not in the \(scenes) scenes after that" : "Away for \(scenes) scenes" }
 
     /// "14 times, first in Chapter 1"
     static func times(_ count: Int?, first chapter: String) -> String {

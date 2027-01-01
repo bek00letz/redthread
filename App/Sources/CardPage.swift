@@ -151,12 +151,10 @@ final class CardPage: NSViewController {
         ownPins.show(subject, named: new.name)
         // Where there is nothing yet, it says how something comes there.
         let hasFacts = new.rows.contains { row in
-            switch row { case .words(let words): words.name == nil; case .card, .lost: true; case .heading, .note: false }
+            switch row { case .words(let words): words.name == nil; case .card, .lost: true; case .heading, .note, .scene, .away, .allScenes: false }
         }
         let canAdd = !hasFacts && subject != nil && desk.session.isEditable
-        // How often a single name is there has no heading of its own, and what the author wrote is above it now.
-        let isBare = if case .words(let first)? = new.rows.first { first.name != nil } else { false }
-        list.show((isBare ? [.heading("In the book")] : []) + new.rows + (canAdd ? [.note("To add one, select words on the page and right-click them.")] : []), isAnother: isAnother)
+        list.show(new.rows + (canAdd ? [.note("To add one, select words on the page and right-click them.")] : []), isAnother: isAnother)
         let hadKeyboard = foot.hasKeyboard
         foot.show(isAsking ? new.question : nil, isAtOnce: isAnother)
         if hadKeyboard, !foot.focus() { focus() }
@@ -192,12 +190,24 @@ final class CardPage: NSViewController {
 
     func focus() { if !list.focus() { view.window?.makeFirstResponder(back) } }
 
-    /// Of a fact that the book says several times, the place that was shown last.
+    /// Shows all scenes, or only a few again.
+    var onAllScenes: (Bool) -> Void = { _ in }
+
+    /// Of a fact that the book says several times, the place that was shown last. Of a scene, which one.
     private var seen: (row: StoryCard.Row.ID, place: Int)?
 
-    /// The next place where the book says the same, or the one before. After the last comes the first again.
+    /// The next place where the book says the same, or the one before. From a scene it is the next scene they are in. After the last
+    /// comes the first again.
     /// - Returns: false if there is none.
     func step(_ isForward: Bool) -> Bool {
+        if !isGone, let card, case .scene(let id)? = seen?.row, let now = card.scenes.firstIndex(where: { $0.id == id }) {
+            let next = card.scenes[(now + (isForward ? 1 : card.scenes.count - 1)) % card.scenes.count]
+            seen = (.scene(next.id), 0)
+            // It may be one that isn't on the card.
+            if card.rows.contains(where: { $0.id == .scene(next.id) }) { list.choose(.scene(next.id)) }
+            onGo(next.place, true)
+            return true
+        }
         let words = card?.rows.lazy.compactMap { if case .words(let words) = $0, words.id == self.seen?.row { words } else { nil } }.first
         guard !isGone, let words, let seen, !words.alsoAt.isEmpty else { return false }
         let places = [words.place] + words.alsoAt, next = (seen.place + (isForward ? 1 : places.count - 1)) % places.count
@@ -219,7 +229,11 @@ final class CardPage: NSViewController {
             seen = (words.id, 0)
             onGo(words.place, isDone)
         case .card(let id, _, _): if isDone { onOpen(id) }
-        case .heading, .note, .lost: break
+        case .scene(let scene):
+            seen = (row.id, 0)
+            onGo(scene.place, isDone)
+        case .allScenes(_, let areShown): if isDone { onAllScenes(!areShown) }
+        case .heading, .note, .lost, .away: break
         }
     }
 
@@ -240,11 +254,19 @@ final class CardPage: NSViewController {
             let cell = cell(.card)
             cell.show(name, "", tip: name) { [weak self] in self?.go(row, true) }
             return cell
+        case .scene(let scene):
+            let cell = cell(.quote)
+            cell.show(scene.text, scene.line, tip: scene.text, isFading: scene.place.isBeingReadAgain) { [weak self] in self?.go(row, true) }
+            return cell
+        case .allScenes(let count, let areShown):
+            let cell = cell(.line)
+            cell.show(areShown ? "Fewer scenes" : "All \(count) scenes", "") { [weak self] in self?.go(row, true) }
+            return cell
         case .lost(let words):
             let cell = cell(.quote)
             cell.show(words) { [weak self] in self?.lostMenu(words) ?? [] }
             return cell
-        case .heading(let words), .note(let words):
+        case .heading(let words), .note(let words), .away(let words, _):
             var isHeading = false
             if case .heading = row { isHeading = true }
             let cell = old as? RemarkCell ?? RemarkCell(isHeading: isHeading)
@@ -257,7 +279,9 @@ final class CardPage: NSViewController {
 
     private func menu(for row: StoryCard.Row) -> [NSMenuItem] {
         switch row {
-        case .heading, .note: return []
+        case .heading, .note, .away: return []
+        case .scene: return [.doing("Go to these words") { [weak self] in self?.go(row, true) }]
+        case .allScenes(let count, let areShown): return [.doing(areShown ? "Show fewer scenes" : "Show all \(count) scenes") { [weak self] in self?.go(row, true) }]
         case .lost(let words): return lostMenu(words)
         case .card: return [.doing("Open the card") { [weak self] in self?.go(row, true) }]
         case .words(let words):

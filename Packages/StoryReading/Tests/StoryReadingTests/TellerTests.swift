@@ -341,6 +341,14 @@ struct TellerTests {
         #expect(reader.reading!.teller(.item(try id("Merrow", reader)), entry.id)?.section == section(4, reader))
     }
 
+    /// What the window test for the scenes on a card clicks on.
+    @Test func theInventedBookCanBeFollowed() async throws {
+        let reader = BookReader(try desk.open(try InventedText.cast()), nil)
+        try await rest(reader)
+        let card = try card(.item(id("Ilse Brandt", reader)), reader)
+        #expect(card.scenes.map(\.text) == ["Ilse Brandt kept the lamp at Larkhouse.", "In the morning Ilse walked down to Vell.", "Ilse hung the blue coat on the hook and said nothing."])
+    }
+
     /// With nobody else in the book there is nothing to choose from.
     @Test func whoeverIsAloneIsNotAskedFor() async throws {
         let reader = try await open([[Self.rowing], [Self.waiting]]), entry = try #require(people(reader).first)

@@ -54,6 +54,7 @@ final class PeopleController: NSViewController, KeyboardKeeper {
     /// The card that is open, under the identity it was opened with.
     private(set) var open: Who?
     private var visit = CardVisit()
+    private var showsAllScenes = false
     /// What whoever has the card is called and was called, if they were just renamed. They are found again by it, also after an undo.
     private var names: [String] = []
     /// The card that is seen, if it is somebody's or some place's with a name.
@@ -113,6 +114,10 @@ final class PeopleController: NSViewController, KeyboardKeeper {
         listPage.carried = { [weak self] in self?.carried($0) }
         cardPage.onShowOnPinboard = { [weak self] id in self?.onShowOnPinboard(.item(id)) }
         listPage.onButton = { [weak self] button in if button == .pause { self?.reader?.pause() } else { self?.reader?.resume() } }
+        cardPage.onAllScenes = { [weak self] in
+            self?.showsAllScenes = $0
+            self?.showCard()
+        }
         cardPage.onBack = { [weak self] in self?.closeCard() }
         cardPage.onOpen = { [weak self] id in self?.openCard(.item(id)) }
         cardPage.onGo = { [weak self] place, isDone in self?.go(to: place, isDone) }
@@ -190,7 +195,7 @@ final class PeopleController: NSViewController, KeyboardKeeper {
         // The reading knows somebody by their name, and gives another identity to another name.
         if let id = open?.item, let now = names.lazy.compactMap({ reading.found(id, called: $0) }).first { open = .item(now) }
         guard let open, let card = StoryCard(
-            of: open, in: reading, questions: visit.questions(of: reading.current(open).item.map(reader.questions) ?? []), lost: reader.lostAnswers, at: point, follow: reader.place, times: { [counts] in counts[$0] }, chapter: chapter
+            of: open, in: reading, questions: visit.questions(of: reading.current(open).item.map(reader.questions) ?? []), lost: reader.lostAnswers, at: point, showsAllScenes: showsAllScenes, follow: reader.place, times: { [counts] in counts[$0] }, chapter: chapter
         ) else {
             if cardPage.view.isHidden { closeCard() } else { cardPage.showGone() }
             return
@@ -288,7 +293,7 @@ final class PeopleController: NSViewController, KeyboardKeeper {
         session.attention.turned()
         point = place()
         open = who
-        names = []
+        (names, showsAllScenes) = ([], false)
         visit.open()
         showCard(isAnother: true)
         listPage.list.choose(reader?.reading.map { .entry($0.current(who)) })

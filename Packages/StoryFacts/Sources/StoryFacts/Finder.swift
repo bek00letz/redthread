@@ -79,7 +79,7 @@ struct Finder {
     private func isAdverb(_ index: Int) -> Bool { has("adverb", index) || tokens.indices.contains(index) && tokens[index].name == nil && ends(index, "how") }
 
     /// Whether two words stand side by side with nothing but a space or a hyphen between them.
-    private func joins(_ index: Int) -> Bool {
+    func joins(_ index: Int) -> Bool {
         tokens.indices.contains(index) && index > 0 && tokens[index].stretch == tokens[index - 1].stretch
             && tokens[index].gap.allSatisfy { $0.isWhitespace || $0 == "-" }
     }

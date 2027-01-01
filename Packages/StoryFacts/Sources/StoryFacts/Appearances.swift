@@ -11,9 +11,8 @@ public struct Appearance: Hashable, Sendable {
     public var scene: Int
     /// Where they are named, in reading order. For whoever tells it, where they say "I" or "my".
     public var words: [Passage]
-    /// They are there, and not only named. Whoever speaks is, and whoever the story stays with: "Ilse came in. She sat down." Otherwise
-    /// that takes being named twice, and once as themselves: "Tobin’s coat" can hang where Tobin is not. In a script whoever the action
-    /// names is there as well.
+    /// They are there, and not only named. Whoever speaks or does something is. Otherwise that takes being named twice, and once as
+    /// themselves: "Tobin’s coat" can hang where Tobin is not. In a script whoever the action names is there as well.
     public var isThere: Bool
     /// The sentence that says best what they do there: if there is one, the first in which they do something.
     public var sentence: Passage
@@ -70,7 +69,7 @@ extension FactReading {
                 if let one = named.first, one.index == index {
                     named.removeFirst()
                     if one.name.isSure {
-                        add(.item(one.name.item), at: index, one.name.range, isThemselves: one.isThemselves, isThere: one.speaks || [.action, .stageDirection].contains(page.kind) || finder.goesOn(index))
+                        add(.item(one.name.item), at: index, one.name.range, isThemselves: one.isThemselves, isThere: one.speaks || [.action, .stageDirection].contains(page.kind) || finder.isDoingSomething(index))
                     } else {
                         result.perhaps[spot, default: []].formUnion(record.whoMayBeMeant(by: one.name.item))
                     }
@@ -122,35 +121,32 @@ extension Finder {
     /// What whoever stands here does, as the story itself tells it.
     func does(_ index: Int) -> Does {
         guard !page.tokens[index].isPossessive, page.value("possessive", index) == nil, page.value("object", index) == nil || page.value("subject", index) != nil,
-              saying(at: index) == .told else { return .nothing }
+              let saying = saying(at: index) else { return .nothing }
+        // "Ilse hung up the coat and said nothing": what she says about herself is said by her, and that she does it is told.
+        let own = page.tokens[index].person.map { Who.item($0.item) } ?? narrator
+        guard saying == .told || own != nil && saying == .said(by: own) && !page.stretches[page.tokens[index].stretch].isQuoted else { return .nothing }
         var next = index + 1
         while page.has("adverb", next) { next += 1 }
         if page.tokens[index].person != nil ? isSaying(index, aloud: true) : page.has("speak", next) || page.has("speak", index - 1) { return .speaks }
-        guard opensClause(index) else { return .nothing }
-        guard next < page.tokens.count, page.tokens[next].stretch == page.tokens[index].stretch, !page.tokens[next].gap.contains(","), page.tokens[next].name == nil,
-              !["be", "have", "boundary", "and"].contains(where: { page.has($0, next) }) else { return .isSomething }
+        if page.has("claim", next) { return .speaks }
+        guard opensClause(index) || isAfterOpening(index) else { return .nothing }
+        guard next < page.tokens.count, page.tokens[next].stretch == page.tokens[index].stretch, joins(next), page.tokens[next].name == nil,
+              !["be", "have", "boundary", "and", "preposition", "to", "subject", "possessive"].contains(where: { page.has($0, next) }) else { return .isSomething }
         // Near the beginning of its sentence, which is then mostly short and about them.
         return index - (page.tokens.indices.first { page.stretches[page.tokens[$0].stretch].sentence == page.stretches[page.tokens[index].stretch].sentence } ?? index) < 4 ? .somethingFirst : .something
     }
 
-    /// Whether the story stays with somebody it names here: they do something, and the next "he" or "she", in this sentence or the
-    /// one after it, can be nobody else.
-    ///
-    /// No other "he" or "she" says that somebody is there. Of those that seemed clear in a novel, every third meant somebody else
-    /// or was about somebody far away.
-    func goesOn(_ index: Int) -> Bool {
-        guard let name = page.tokens[index].person, name.isSure, !page.tokens[index].isPossessive, Narration.kinds.contains(page.kind),
-              does(index) >= .something, !isOneOfSeveral(index), !page.has("and", index - 1),
-              // "Greta lived in Vell. She was afraid of birds."
-              !page.stretch(of: index).contains(where: { $0 > index && page.has("elsewhere", $0) }) else { return false }
-        func sentence(_ at: Int) -> Int { page.stretches[page.tokens[at].stretch].sentence }
-        let first = sentence(index)
-        for at in page.tokens.indices.dropFirst(index + 1) where !page.stretches[page.tokens[at].stretch].isQuoted {
-            guard sentence(at) <= first + 1 else { return false }
-            guard let group = page.value("subject", at) ?? page.value("possessive", at), ["he", "she"].contains(group) else { continue }
-            return pronoun(group, at) == .one(.item(name.item))
-        }
-        return false
+    /// "In the morning Ilse", "After the long winter Ilse": only when or where stands before her.
+    private func isAfterOpening(_ index: Int) -> Bool {
+        let first = page.stretch(of: index).lowerBound
+        guard index - first > 1, index - first < 6, page.has("preposition", first) || page.has("atPlace", first), (first + 1...index).allSatisfy(joins) else { return false }
+        return (first + 1..<index - 1).allSatisfy { at in ["article", "possessive", "describing", "beforeName", "number"].contains { page.has($0, at) } }
+    }
+
+    /// Whether somebody must be there, because the story itself tells what they do: "In the morning Ilse walked down to Vell." Having,
+    /// being, not doing and living somewhere say nothing about where they are now, and neither does a "he" or "she" on its own.
+    func isDoingSomething(_ index: Int) -> Bool {
+        does(index) >= .something && !(index + 1...index + 3).contains { page.has("lasting", $0) || page.has("not", $0) }
     }
 }
 

@@ -32,7 +32,7 @@ A book too long for scenes opens with chapters as stops, and shows its scenes wh
 
 Plain rules, no model. It uses what is already read, and keeps nothing of its own.
 
-- **Somebody is in a scene** if the story itself names them there at least twice. Speech, letters, dreams and memories don't count, so who is only talked about has no stop. Where the reading isn't sure who is meant, there is no stop, and the question stays on the card.
+- **Somebody is in a scene** if the story itself names them there twice, or tells once that they do something: "In the morning Ilse walked down to Vell." Having, being, not doing and living somewhere are not enough, and neither is a "he" or "she". Speech, letters, dreams and memories don't count, so who is only talked about has no stop. Where the reading isn't sure who is meant, there is no stop, and the question stays on the card.
 - **Lines meet** where two people are in the same scene. This doesn't claim that they speak to each other.
 - **Who gets a line:** whoever is in two scenes or more, at most eight at first. The others are one row, "41 more people", and picking one brings out their line. If there is only one, the row says "Show Perrin Quill" and does that at once.
 - **The red line** is whoever is in the most scenes, if that is at least half of them. Otherwise there is none.
@@ -80,7 +80,7 @@ It can be tried: "Board" in the sidebar, and "Scenes" in the switch at its top. 
 
 **Built:**
 
-- `BookReading.scenes()`: the one answer to who is in a scene. In a scene is whoever speaks in it, or is named by the story twice and once as themselves. What people say, write, dream or remember brings nobody. In a script the action decides, and a voice-over brings nobody. Where a name may be somebody else's, nobody is said to be away.
+- `BookReading.scenes()`: the one answer to who is in a scene. In a scene is whoever speaks or does something in it, or is named by the story twice and once as themselves. What people say, write, dream or remember brings nobody. In a script the action decides, and a voice-over brings nobody. Where a name may be somebody else's, nobody is said to be away.
 - The package `ScenesBoard`. `ScenesCast` says who has a line and what the stops are, `ScenesLayout` where the lines go and knows nothing of a book, and `ScenesBoardController` is the page. All of it is worked out from the reading, only while it is seen, and nothing is stored in the book.
 - `StoryBoards` holds the boards and the switch. The window remembers which one was seen last, and where. "Go to other board" in the View menu, ⌥⌘B, does the same from the keyboard.
 - The words of a stop or of an absence are on the same paper as on People (`TiePaper`).
@@ -107,3 +107,14 @@ Tried on two novels told by "I". In *Treasure Island* Jim Hawkins is found as th
 
 **Not there yet:** saying it of a single scene, which the format already allows. "We" as a narrator.
 
+## Following somebody on their card, unfinished
+
+"In the book" on a card has the scenes of `BookReading.follow(_:)`, which is made of `scenes()` alone: the book's words, the chapter, where it is and who is there, and a long absence between them. The last three up to where the author works are shown, and the rest on request. ⌘G goes from scene to scene.
+
+**Left to do:**
+
+- Build the app and its window tests again. They were last built before somebody who does something once counted as there, and before the window tests for the scenes on a card were written. Those window tests have never run.
+- Run PeopleBoard's `aSmallBookDrawsItself` again. Its expectations follow the new rule and weren't compiled since.
+- Run the full suites and the check with older builds once more.
+- Describe the part on the card in DESIGN.md.
+- "Her father" brings nobody into a scene yet.

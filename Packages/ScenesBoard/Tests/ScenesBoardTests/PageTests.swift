@@ -116,8 +116,8 @@ struct PageTests {
     /// The window tests look at this book, and run where nobody can look along.
     @Test func theSampleBookHasLines() async throws {
         let stage = try await Stage(InventedText.cast(), ["Ilse Brandt", "Ilse", "Tobin", "Greta Holm", "Greta", "Merrow", "Brandt"])
-        #expect(stage.page.cast.rows.map(\.name) == ["Ilse Brandt"] && stage.page.cast.stops.count(where: { !$0.who.isEmpty }) > 1)
-        #expect(stage.board.contents.threads.map(\.name) == ["Ilse Brandt, Chapter 1 to Chapter 3"])
-        #expect(stage.page.menuOfOthers().items.contains { $0.title == "Tobin, in 1 scene" })
+        #expect(stage.page.cast.rows.map(\.name) == ["Tobin", "Ilse Brandt"] && stage.page.cast.stops.count(where: { !$0.who.isEmpty }) > 1)
+        #expect(stage.board.contents.threads.map(\.name) == ["Tobin, Chapter 1 to Chapter 2", "Ilse Brandt, Chapter 1 to Chapter 3"])
+        #expect(stage.page.menuOfOthers().items.contains { $0.title == "Greta Holm, in 1 scene" })
     }
 }

@@ -19,6 +19,8 @@ public struct StoryCard: Hashable, Sendable, Identifiable {
     /// "Person"
     public let line: String
     public let rows: [Row]
+    /// Every scene they are in, also those the card doesn't show yet.
+    public let scenes: [Scene]
     /// One at a time.
     public let question: CardQuestion?
     /// What the author can say about whoever this is.
@@ -33,11 +35,18 @@ public struct StoryCard: Hashable, Sendable, Identifiable {
         /// Another card.
         case card(ItemID, name: String, heading: String)
         case note(String)
+        /// A scene they are in.
+        case scene(Scene)
+        /// Nothing is said of them for long after that scene.
+        case away(String, after: String)
+        /// Shows all of them, or only a few again.
+        case allScenes(Int, areShown: Bool)
         /// What the author said about words that are gone.
         case lost(LostWords)
 
         public enum ID: Hashable, Sendable {
             case heading(String), fact(Fact.ID), name(String), card(ItemID, String), note(String), lost(DecisionID)
+            case scene(String), away(String), allScenes
             /// Words that say what somebody is to this other one.
             case tie(ItemID, String)
         }
@@ -48,14 +57,17 @@ public struct StoryCard: Hashable, Sendable, Identifiable {
             case .words(let words): words.id
             case .card(let id, let name, let heading): .card(id, "\(heading) \(name)")
             case .note(let words): .note(words)
+            case .scene(let scene): .scene(scene.id)
+            case .away(_, let scene): .away(scene)
+            case .allScenes: .allScenes
             case .lost(let words): .lost(words.id)
             }
         }
         /// Whether it leads somewhere.
         public var leadsOn: Bool {
             switch self {
-            case .words, .card: true
-            case .heading, .note, .lost: false
+            case .words, .card, .scene, .allScenes: true
+            case .heading, .note, .lost, .away: false
             }
         }
     }
@@ -133,21 +145,22 @@ extension StoryCard.Words {
 
 extension StoryCard {
     public init?(
-        _ id: ItemID, in reading: BookReading, questions: [BookQuestion], lost: [LostAnswer] = [], at point: SectionID? = nil,
+        _ id: ItemID, in reading: BookReading, questions: [BookQuestion], lost: [LostAnswer] = [], at point: SectionID? = nil, showsAllScenes: Bool = false,
         follow: (Passage) -> FollowedPassage, times: (String) -> Int? = { _ in nil }, chapter: (SectionID) -> String
-    ) { self.init(of: .item(id), in: reading, questions: questions, lost: lost, at: point, follow: follow, times: times, chapter: chapter) }
+    ) { self.init(of: .item(id), in: reading, questions: questions, lost: lost, at: point, showsAllScenes: showsAllScenes, follow: follow, times: times, chapter: chapter) }
 
     /// - Parameters:
     ///   - who: under any identity they ever had.
     ///   - questions: what may be asked about them now. The first one that can be is on the card.
     ///   - lost: what the author said about words that are gone. Only what is about this one is shown.
     ///   - point: the section the author is at. What changes after it is shown apart.
+    ///   - showsAllScenes: and not only the last few up to there.
     ///   - follow: where words of the reading are now.
     ///   - times: how often Find finds a name in the whole project. Nil as long as nobody has counted.
     ///   - chapter: what a section is called in the sidebar.
     /// - Returns: nil if nobody in the reading is this one.
     public init?(
-        of who: Who, in reading: BookReading, questions: [BookQuestion], lost: [LostAnswer] = [], at point: SectionID? = nil,
+        of who: Who, in reading: BookReading, questions: [BookQuestion], lost: [LostAnswer] = [], at point: SectionID? = nil, showsAllScenes: Bool = false,
         follow: (Passage) -> FollowedPassage, times: (String) -> Int? = { _ in nil }, chapter: (SectionID) -> String
     ) {
         let who = reading.current(who), told = reading.told(by: who), found = who.item.flatMap(reading.entity)
@@ -239,6 +252,9 @@ extension StoryCard {
 
         if !later.isEmpty { rows += [.heading(CardWords.later)] + later.sorted { order.isAfter($1.section, $0.section) }.map { row($0, isLater: true) } }
 
+        let followed = Self.scenes(of: who, in: reading, at: point, showsAll: showsAllScenes, place: place)
+        scenes = followed.all
+
         // What the author can say about who tells it.
         var telling: [Correction] = []
         if let first = reading.sectionToName(who) {
@@ -248,7 +264,7 @@ extension StoryCard {
             telling.append(Correction(title: "Somebody else tells \(chapter(point))", answer: .tellsApart(point)))
         }
         guard let entity = found else {
-            (self.rows, corrections) = (rows, telling)
+            (self.rows, corrections) = (rows + (followed.rows.isEmpty ? [] : [.heading(CardWords.inTheBook)] + followed.rows), telling)
             return
         }
 
@@ -271,8 +287,11 @@ extension StoryCard {
                 ], kinds: [], name: name.text
             ))
         }
-        // A single name is over the card already, so where it stands comes right below it.
-        if names.count > 1 { rows += [.heading("Names")] + nameRows } else if case .words? = nameRows.first { rows.insert(nameRows[0], at: 0) }
+        // A single name is over the card already, so only where it stands is said, with the scenes.
+        var inTheBook = followed.rows
+        if names.count == 1, case .words = nameRows[0] { inTheBook.insert(nameRows[0], at: 0) }
+        if !inTheBook.isEmpty { rows += [.heading(CardWords.inTheBook)] + inTheBook }
+        if names.count > 1 { rows += [.heading("Names")] + nameRows }
         let gone = lost.filter { $0.about == entity.id }.map { Row.lost(LostWords($0, in: reading, isOnCard: true)) }
         self.rows = rows + (gone.isEmpty ? [] : [.heading(CardWords.gone)] + gone)
 

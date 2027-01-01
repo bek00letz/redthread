@@ -15,6 +15,15 @@ final class PeopleTests: AppTestCase {
         table.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
     }
 
+    /// A row of the card, wherever it has to be scrolled to.
+    private func seen(_ name: String, _ what: String) -> XCUIElement {
+        assertComes(card, "The card")
+        let row = row(name, in: card)
+        for _ in 0..<12 where !row.exists || !card.frame.contains(row.frame) { card.scroll(byDeltaX: 0, deltaY: -60) }
+        assertComes(row, what)
+        return row
+    }
+
     private func showList() { app.typeKey("c", modifierFlags: [.command, .control]) }
 
     private func open(_ name: String) {
@@ -169,8 +178,7 @@ final class PeopleTests: AppTestCase {
         wait("And one again") { self.count("Merrow") == 0 }
         // Later it is taken back on the card. That is the only thing to say about the name, so a click on the button says it.
         row("Tobin", in: list).click()
-        let name = row("Merrow", in: card)
-        assertComes(name, "The other name")
+        let name = seen("Merrow,", "The other name")
         name.hover()
         button(0, inRowOf: name).click()
         app.typeKey(.escape, modifierFlags: [])
@@ -183,7 +191,8 @@ final class PeopleTests: AppTestCase {
         correct("This is the same")
         assertComes(window.searchFields.firstMatch, "Everybody it can be")
         app.typeText("Tob\r")
-        wait("The card is that of both") { self.row("Merrow", in: self.card).exists && self.row("Tobin", in: self.card).exists }
+        _ = seen("Merrow,", "One of the names")
+        _ = seen("Tobin,", "The other one")
         app.typeKey(.escape, modifierFlags: [])
         wait("They are one in the list") { self.list.exists && self.count("Merrow") == 0 }
     }
@@ -198,8 +207,8 @@ final class PeopleTests: AppTestCase {
         correct("This is…")
         assertComes(window.searchFields.firstMatch, "Everybody it can be")
         app.typeText("Mer\r")
-        wait("The card is that of both") { self.row("Merrow", in: self.card).exists || self.window.staticTexts["Merrow"].firstMatch.exists }
-        XCTAssertTrue(row("green eyes", in: card).exists, "What they said of themselves went away")
+        wait("The card is Merrow’s now") { self.window.staticTexts["Merrow"].firstMatch.exists }
+        assertComes(row("green eyes", in: card), "What they said of themselves")
         app.typeKey(.escape, modifierFlags: [])
         wait("They are one in the list") { self.list.exists && self.count("The narrator") == 0 && self.count("Merrow") == 1 }
         app.typeKey("z", modifierFlags: .command)
@@ -207,6 +216,22 @@ final class PeopleTests: AppTestCase {
         // The same by dropping one on the other.
         drop("Merrow", on: "The narrator")
         wait("Whoever is dropped on the narrator is the narrator") { self.count("The narrator") == 0 && self.count("Merrow") == 1 }
+    }
+
+    // MARK: Through the book
+
+    func testASceneLeadsToItsWordsAndTheNextOne() {
+        launch("scenes", cast)
+        open("Ilse")
+        let all = seen("All ", "More scenes than three")
+        all.click()
+        _ = seen("Fewer scenes", "All of them")
+        // The last chapter, and then round to the first one.
+        seen("Ilse hung the blue coat", "What she does in the last one").click()
+        wait("Its chapter is on the page") { self.text.contains("Ilse hung the blue coat") }
+        app.typeKey("g", modifierFlags: .command)
+        wait("The next scene after the last is the first") { self.text.contains("Ilse Brandt kept the lamp") }
+        XCTAssertTrue(card.exists, "The card went away")
     }
 
     // MARK: The loupe
@@ -219,8 +244,7 @@ final class PeopleTests: AppTestCase {
     func testANameLeadsToEveryPlaceAndBackToTheCard() {
         launch("loupe", cast)
         open("Tobin")
-        let times = row("5 times, first in", in: card)
-        assertComes(times, "How often the name is there")
+        let times = seen("5 times, first in", "How often the name is there")
         times.hover()
         button(0, inRowOf: times).click()
         let found = window.tables["Found in the project"].firstMatch
