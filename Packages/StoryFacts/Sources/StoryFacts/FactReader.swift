@@ -43,6 +43,9 @@ public struct FactReading: Sendable {
     public internal(set) var openTies: [OpenTies] = []
     /// Hand this to the next reading too.
     public internal(set) var tieCache = TieCache()
+    /// The same for what the book says about its people and places.
+    public internal(set) var openFacts: [OpenFacts] = []
+    public internal(set) var saidFacts = SaidFactCache()
 
     var who: WhoIsWho?
     var pages: [Page] = []
@@ -113,6 +116,7 @@ public struct OpenPhrase: Hashable, Sendable, Identifiable {
 public struct FactReader: Sendable {
     private let sorter: (any PhraseSorter)?
     private let suggester: (any TieSuggester)?
+    private let factSuggester: (any FactSuggester)?
     let kinds: [KindRow]
     private let languages: [String: FactLanguage]
     private let time: TimeReader
@@ -122,12 +126,14 @@ public struct FactReader: Sendable {
     private let failuresBeforeStopping = 3
 
     /// - Parameter ties: whoever is asked how the people of a chapter are tied to each other. Nil to go by the rules alone.
+    /// - Parameter facts: the same for what a chapter says about its people and places.
     public init(
-        sorter: (any PhraseSorter)?, ties: (any TieSuggester)? = nil, kinds: [KindRow] = KindRow.standard, languages: [FactLanguage] = [.english],
+        sorter: (any PhraseSorter)?, ties: (any TieSuggester)? = nil, facts: (any FactSuggester)? = nil, kinds: [KindRow] = KindRow.standard, languages: [FactLanguage] = [.english],
         time: TimeReader = TimeReader(), timePerPhrase: Duration = .seconds(20)
     ) {
         self.sorter = sorter
         suggester = ties
+        factSuggester = facts
         self.kinds = kinds
         self.languages = Dictionary(languages.map { ($0.code, $0) }, uniquingKeysWith: { _, last in last })
         self.time = time
@@ -140,13 +146,14 @@ public struct FactReader: Sendable {
     ///   - record: Who and where is in the story. Without it there is nobody to say anything about.
     ///   - timeline: Where the story is in time, if that is known.
     ///   - read: What somebody else who read the book says about it.
-    ///   - said: What a model said about ties, kept from earlier.
+    ///   - ties: What a model said about ties, kept from earlier.
+    ///   - saidFacts: What a model that read whole chapters said about people and places, kept from earlier.
     ///   - previous: The last reading by this reader. Saves time and changes nothing else.
-    ///   - isAsking: Only about phrases. Ties take much longer, so they are always left in `openTies`. False to work with what is known and leave the rest in `open`, for whoever asks at their own pace
+    ///   - isAsking: Only about phrases. What is asked about whole chapters takes much longer, so it is always left in `openTies` and `openFacts`. False to work with what is known and leave the rest in `open`, for whoever asks at their own pace
     ///     with `ask`.
     public func read(
         _ project: Project, record: StoryRecord, timeline: Timeline? = nil, read: ReadFacts = ReadFacts(), answers: [FactAnswer] = [], cache: FactCache = FactCache(),
-        ties said: TieCache = TieCache(), previous: FactReading? = nil, isAsking: Bool = true
+        ties said: TieCache = TieCache(), saidFacts: SaidFactCache = SaidFactCache(), previous: FactReading? = nil, isAsking: Bool = true
     ) async -> FactReading {
         var reading = FactReading()
         reading.kinds = kinds
@@ -203,7 +210,14 @@ public struct FactReader: Sendable {
             }
         }
         found += containments(record, reading.finders)
-        found += checked(read, besides: found, reading.finders, record)
+        reading.saidFacts = saidFacts
+        if let factSuggester {
+            let all = OpenFacts.all(BookPart.parts(of: reading.pages, record, room: factSuggester.room), for: factSuggester, kinds)
+            reading.saidFacts.drop(besides: all.map { ($0.id, $0.lines) })
+            reading.openFacts = all.filter { saidFacts.answers[$0.id] == nil }
+        }
+        // Whoever read it, it goes the same way.
+        add(ReadFacts(read.facts + reading.saidFacts.facts(reading.finders, record), pairs: read.pairs), to: &found, answers, reading.finders, record)
         found = Self.numbered(found)
         placeInTime(&found, reading.pages, timeline)
         apply(answers, to: &found, reading.pages, &reading.report)
@@ -216,9 +230,9 @@ public struct FactReader: Sendable {
         let order = Dictionary(reading.pages.enumerated().map { ($1.block, $0) }, uniquingKeysWith: { first, _ in first })
         reading.tieCache = said
         if let suggester {
-            let parts = OpenTies.parts(of: reading.pages, record, for: suggester)
-            reading.tieCache.drop(besides: parts)
-            reading.openTies = parts.filter { said.answers[$0.id] == nil }
+            let all = OpenTies.all(BookPart.parts(of: reading.pages, record, room: suggester.room), for: suggester)
+            reading.tieCache.drop(besides: all.map { ($0.id, $0.lines) })
+            reading.openTies = all.filter { said.answers[$0.id] == nil }
         }
         reading.ties = [Tie].joined(who.allTies(Self.ties(found, record) + reading.tieCache.ties(reading.finders, record), besides: reading.whoIsWho)) { order[$0.block] ?? .max }
         let clashes = Clashes(facts: found, finders: reading.finders)
@@ -245,6 +259,16 @@ public struct FactReader: Sendable {
         guard let suggester else { throw .unavailable }
         do {
             return try await suggester.ties(in: part.question)
+        } catch {
+            throw ModelProblem(error)
+        }
+    }
+
+    /// Asks about one part of the book. Keep the answer with `SaidFactCache.keep`, and the next reading uses what holds of it.
+    public func ask(_ part: OpenFacts) async throws(ModelProblem) -> [SaidFact] {
+        guard let factSuggester else { throw .unavailable }
+        do {
+            return try await factSuggester.facts(in: part.question)
         } catch {
             throw ModelProblem(error)
         }

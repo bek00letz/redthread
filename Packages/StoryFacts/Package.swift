@@ -13,6 +13,7 @@ let package = Package(
         .library(name: "StoryFacts", targets: ["StoryFacts"]),
         .library(name: "AskingPhrases", targets: ["AskingPhrases"]),
         .library(name: "AskingTies", targets: ["AskingTies"]),
+        .library(name: "AskingFacts", targets: ["AskingFacts"]),
     ],
     dependencies: [
         .package(path: "../LanguageModels"),
@@ -27,13 +28,15 @@ let package = Package(
         .target(name: "AskingPhrases", dependencies: ["StoryFacts", core, models, memory]),
         // Asks a language model how the people of a chapter are tied to each other.
         .target(name: "AskingTies", dependencies: ["StoryFacts", core, models]),
+        // Asks a language model what a chapter says about its people and places.
+        .target(name: "AskingFacts", dependencies: ["StoryFacts", core, models, memory]),
         // The practice stories with their marks. Used only by the tests and the recorder.
         .target(name: "PracticeFacts", dependencies: ["StoryFacts", core, models, memory, time]),
         // Run by hand on a Mac with Apple's model, to record its raw answers for the tests.
         .executableTarget(name: "RecordFacts", dependencies: [
             "StoryFacts", "AskingPhrases", "PracticeFacts", memory, models, .product(name: "AppleLanguageModel", package: "LanguageModels"),
         ]),
-        .testTarget(name: "StoryFactsTests", dependencies: ["StoryFacts", "AskingTies", "PracticeFacts", core, models, memory, time], exclude: ["Fixtures"]),
+        .testTarget(name: "StoryFactsTests", dependencies: ["StoryFacts", "AskingTies", "AskingFacts", "PracticeFacts", core, models, memory, time], exclude: ["Fixtures"]),
     ],
     swiftLanguageModes: [.v6]
 )

@@ -117,6 +117,22 @@ struct Finder {
         }
     }
 
+    /// Whether a "not" stands before some words that somebody else picked out: "tall" from "was not tall".
+    func isDenied(_ first: Int) -> Bool {
+        var at = first - 1
+        while at >= 0, joins(at + 1), first - at < 5, !has("boundary", at) {
+            if has("not", at) { return true }
+            at -= 1
+        }
+        return false
+    }
+
+    /// Whether words that somebody else picked out are told as already past: "had been a baker", "used to smoke", "once".
+    func isToldAsPast(_ words: ClosedRange<Int>) -> Bool {
+        page.stretch(of: words.lowerBound).contains { has("earlier", $0) }
+            || (max(page.stretch(of: words.lowerBound).lowerBound, words.lowerBound - 2)...words.upperBound).contains { isBeen($0) || has("used", $0) && has("to", $0 + 1) }
+    }
+
     /// Whether the claim has a subject of its own after an "and": "and people said", not "or said she did".
     private func isSubjectAfterAnd(_ index: Int, _ claim: Int) -> Bool {
         guard let and = (index..<claim).last(where: { has("and", $0) || tokens[$0 + 1].gap.contains(";") }) else { return false }
