@@ -176,3 +176,30 @@ Only with a button, and only for the book and the service the author agreed to. 
 1. Rows instead of two rails?
 2. By question first, or By time?
 3. Is trying an order worth more than the questions, and should it come first?
+
+## Fourth round: unfinished notes
+
+Status: paused. Nothing is drawn or played through, and nothing here is a recommendation yet. This is the direction the thinking was taking.
+
+The author on the third round: good, not great, perhaps the axes flipped, or something else altogether. So this round begins with the work and not with what the app can show.
+
+**The moments:** (a) an idea for a scene, where could it go and what has to come before, (b) what is open and what was I going to do about it, (c) what drags or is missing between here and there, (d) if I move this, what no longer holds, (e) who knows what by now, and who was where.
+
+- A sixth may come before all of them, above all with one chapter written: what do I write next, and what did I want it to do?
+- (e) is mostly asked while writing one scene, so it may belong beside that scene and not on a board.
+
+**The candidates**
+
+1. **The book downwards, time to the right.** Titles can be read whole, and it scrolls like the sidebar. Suspicion: once the book goes down, time needs no axis, only a word beside each scene. *Treasure Island* has almost no words about time and would be one column. *Dracula* is its best case.
+2. **The free wall.** The pinboard already takes scenes, people, notes and threads. A second wall may not be needed, only "tidy" when asked. It can't show what is missing between two scenes.
+3. **The sidebar with room.** One list, the book downwards, with scenes not written yet in it as yellow cards. Beside it a line for each question, with a dot at each scene that touches it. A line that hasn't come out runs on to the foot, "Still open", where the author's note says what they meant to do. Time is a word beside the scene. No grid, no switch. This is the favourite so far.
+
+**Ideas to test for the third**
+
+- Picking an idea says where the names in it first come up: "Ben Gunn: first in chapter 15". Plain search, no model.
+- Moving a scene could be the same move as in the sidebar, with undo, instead of a plan that is kept. What the text then owes goes to "Still open".
+- Its weak point: the dots of a question are the author's work. Search finds words, not questions. "Chart" or "map" is in 17 of 34 chapters, "coracle" in 5.
+
+**Material from *Treasure Island*, from a word search and not yet read closely:** Ben Gunn is first named in chapter 15 and then in 19, 20, 22, 23, 27, 30 and 32 to 34. Moving 15 behind 22 would be a good test for (d). Cheese is in 15, 19 and 25.
+
+**Still to do:** check the scenes against the text, play all moments through with each candidate in both states and count the steps, at most six pictures, one recommendation and what it gives up, and whether Storylines should be something smaller.
