@@ -648,7 +648,7 @@ final class WindowTests: AppTestCase {
 
     /// macOS adds items of its own to the menus. One that the app has too would be there twice.
     func testNoMenuSaysAnythingTwice() {
-        open("menus")
+        launch("menus")
         for name in ["File", "Edit", "Format", "Section", "View", "Window"] {
             let title = app.menuBars.menuBarItems[name]
             title.click()
