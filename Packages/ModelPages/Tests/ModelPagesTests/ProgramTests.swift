@@ -44,7 +44,7 @@ import Testing
         answer(Self.several)
         let looking = look()
         try await wait { if case .models = standing { true } else { false } }
-        #expect(Set(paths) == ["/api/tags"], "Looking loads nothing")
+        #expect(Set(paths).isSubset(of: ["/api/tags", "/api/v1/models"]), "Looking loads nothing")
         adding.press(Self.ollama)
         await looking.value
         #expect(adding.found.map(\.id) == ["lamp:8b", "wick:1b", "lamp:14b", "huge:30b", "lamp:400b-cloud"])
@@ -83,6 +83,18 @@ import Testing
         #expect(Job.allCases.allSatisfy { models.readingModel(for: { "b" }).access(for: $0).waitsForAuthor })
         let consent = Consent(Invented.book, to: model, for: [.ties], Invented.waiting[.ties]!)
         #expect(consent.title == "Send “The Salt Ferry” to Ollama?" && consent.promise.text.contains("not on this Mac") && consent.tokens.contains("your plan there"))
+    }
+
+    /// Nobody can tell which computer answers there, so it is never taken for this one.
+    @Test func lmStudioAlwaysAsks() {
+        let studio = Service.onThisMac[1], card = OnlineCard(id: "lamp", place: .thisMacOrAnother, bytes: 4_600_000_000), model = AddedModel(card, at: studio)
+        models.change { $0.add(model) }
+        #expect(!model.isOnThisMac && model.whereabouts == "On this Mac or another of yours, LM Studio")
+        #expect(Job.allCases.allSatisfy { models.readingModel(for: { "b" }).access(for: $0).waitsForAuthor })
+        #expect(models.readingModel(for: { "b" }).access(for: .ties).extraTime > .zero, "It has to be loaded too")
+        #expect(card.long(studio, memory: 16 << 30).contains("You are asked before") && Fit(card, memory: 16 << 30) == .fine)
+        let consent = Consent(Invented.book, to: model, for: [.ties], Invented.waiting[.ties]!)
+        #expect(consent.promise.text.contains("another computer") && consent.tokens.contains("They cost nothing."))
     }
 
     @Test func whatIsMissingIsSaidAndAppearsByItself() async throws {
@@ -128,7 +140,7 @@ import Testing
         models.state.note(.notOpen, Self.ollama.address, model: model.card.id, book: "book-1")
         var pressed = false
         let strip = Shown(ModelStrip(ModelStrip.Content(models, Invented.book, nil), Invented.book, models) { if case .open(let one) = $0 { pressed = one == model } }, width: 300)
-        #expect(strip.says("Ollama isn’t open. Reading goes on when it is."))
+        #expect(strip.says("Ollama isn’t open. Reading goes on by itself once it answers."))
         try strip.press("Open Ollama")
         #expect(pressed)
         await models.open(Self.ollama)
@@ -138,7 +150,7 @@ import Testing
     @Test(arguments: [(5, 16, Fit.fine), (9, 16, .slow), (19, 16, .tooBig), (9, 32, .fine), (19, 32, .slow)]) func whatFits(_ size: Int, _ memory: Int, _ fit: Fit) {
         let card = OnlineCard(id: "a", holds: 8_192, place: .thisMac, bytes: size * 1_000_000_000)
         #expect(Fit(card, memory: memory << 30) == fit)
-        #expect(card.long(Self.ollama, memory: memory << 30).contains("\(memory) GB"))
+        #expect(card.long(Self.ollama, memory: memory << 30).contains("\(memory)\u{a0}GB"))
     }
 
     /// Whoever hands in no programs, such as every other test, has nothing on this Mac looked for.

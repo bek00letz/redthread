@@ -92,8 +92,9 @@ struct OllamaTests {
     }
 
     /// For one on this Mac, only this Mac will do. macOS can't hold the helper to that.
-    @Test(arguments: ["https://models.example", "https://localhost:11434", "https://127.0.0.1:11434", "https://ollama.local"]) func whatIsForThisMacGoesNowhereElse(_ address: String) async {
-        let elsewhere = Service("Ollama", at: ServiceAddress(address)!, way: .ollama), helper = helper
+    @Test(arguments: ["https://models.example", "https://localhost:11434", "https://127.0.0.1:11434", "https://ollama.local"], [Way.ollama, .lmStudio])
+    func whatIsForThisMacGoesNowhereElse(_ address: String, _ way: Way) async {
+        let elsewhere = Service("Ollama", at: ServiceAddress(address)!, way: way), helper = helper
         #expect(await helper.reply(to: .models(elsewhere, nil)) == .problem(.otherAddress))
         #expect(await helper.reply(to: .tryOut(elsewhere, nil, model: Self.lamp)) == .problem(.otherAddress))
         #expect(await helper.reply(to: ask(Self.lamp, elsewhere)) == .problem(.otherAddress))
@@ -148,5 +149,77 @@ struct OllamaTests {
         }
         program.answer("/api/tags", .init(body: Self.list))
         #expect(try await model.answer(ModelQuestion("Who?", about: "Wenna", mostTokens: 9)) == "Wenna")
+    }
+}
+
+/// LM Studio can have another computer answer and doesn't say so. So nothing of a book goes there without a yes.
+struct LMStudioTests {
+    static let studio = Service.onThisMac[1]
+    static let list = """
+        {"models":[{"type":"llm","publisher":"tarrow","key":"tarrow/lamp-8b","display_name":"Lamp 8B","architecture":"lamp","quantization":{"name":"4bit","bits_per_weight":4},\
+        "size_bytes":4600000000,"params_string":"8B","loaded_instances":[],"max_context_length":131072,"format":"mlx","capabilities":{"vision":false,"trained_for_tool_use":true,\
+        "reasoning":{"allowed_options":["off","on"],"default":"on"}}},{"type":"llm","key":"tarrow/wick","display_name":"Wick","size_bytes":900000000,"max_context_length":4096},\
+        {"type":"embedding","key":"tarrow/finder","display_name":"Finder","size_bytes":80000000,"max_context_length":2048}]}
+        """
+    static func answer(_ text: String, written: Int = 7) -> String {
+        """
+        {"model_instance_id":"tarrow/lamp-8b","output":[{"type":"reasoning","content":"Hm"},{"type":"message","content":"\(text)"}],\
+        "stats":{"input_tokens":25,"total_output_tokens":\(written),"reasoning_output_tokens":0,"tokens_per_second":40.5,"time_to_first_token_seconds":0.4}}
+        """
+    }
+    static let lamp = OnlineCard(id: "tarrow/lamp-8b", name: "Lamp 8B", holds: 8_192, place: .thisMacOrAnother, bytes: 4_600_000_000, thinks: true)
+
+    let program = InventedProgram(["/api/v1/models": .init(body: list), "/api/v1/chat": .init(body: answer("Wenna"))]), notebook = InventedNotebook()
+    private func helper(yes: Bool = true) async -> Helper {
+        let helper = Helper(program, notebook, now: { Invented.day })
+        if yes { _ = await helper.reply(to: .sayYes(book: "book-1", Self.studio, words: 1_000)) }
+        return helper
+    }
+    private func ask(_ model: OnlineCard = lamp) -> OnlineRequest { .ask(Invented.question, Self.studio, nil, model: model, for: Invented.errand) }
+
+    @Test func itsList() throws {
+        #expect(try LMStudioWay(memory: 16 << 30).models(in: Data(Self.list.utf8)).models
+            == [Self.lamp, OnlineCard(id: "tarrow/wick", name: "Wick", holds: 4_096, place: .thisMacOrAnother, bytes: 900_000_000)])
+    }
+
+    @Test func itAlwaysNeedsAYes() async throws {
+        let before = await helper(yes: false)
+        #expect(await before.reply(to: ask()) == .problem(.noYes))
+        // Whoever claims that it is surely here isn't believed.
+        var sure = Self.lamp
+        sure.place = .thisMac
+        #expect(await before.reply(to: ask(sure)) == .problem(.modelGone))
+        #expect(!program.sent.contains { $0.httpMethod == "POST" })
+
+        let helper = await helper()
+        #expect(await helper.reply(to: ask()) == .answer("Wenna", Used(read: 25, written: 7)))
+        guard case .sent(let sent, _) = await helper.reply(to: .sent(book: "book-1")) else { Issue.record("No list"); return }
+        #expect(sent.map(\.words) == [8] && sent.map(\.service) == ["LM Studio"])
+        let last = try #require(program.sent.last), body = try #require(JSONSerialization.jsonObject(with: last.httpBody!) as? [String: Any])
+        #expect(last.url?.absoluteString == "http://127.0.0.1:1234/api/v1/chat" && last.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(body["store"] as? Bool == false && body["context_length"] as? Int == 8_192 && body["reasoning"] as? String == "off")
+    }
+
+    /// It doesn't say that an answer was cut off.
+    @Test func anAnswerThatTookAllItWasGivenWasCutOff() async {
+        program.answer("/api/v1/chat", .init(body: Self.answer("Wen", written: 2_300)))
+        #expect(await helper().reply(to: ask()) == .problem(.cutOff))
+        program.answer("/api/v1/chat", .init(body: Self.answer("")))
+        #expect(await helper().reply(to: ask()) == .problem(.unreadable))
+    }
+
+    @Test(arguments: [(401, "x", OnlineProblem.notAllowed), (404, "x", .modelGone), (400, "exceeds the context length", .tooLong), (500, "insufficient system resources", .noRoom), (500, "x", .failed)])
+    func itsProblemsAreUnderstood(_ status: Int, _ error: String, _ problem: OnlineProblem) async {
+        for body in ["{\"error\":\"\(error)\"}", "{\"error\":{\"message\":\"\(error)\"}}"] {
+            program.answer("/api/v1/chat", .init(status: status, body: body))
+            #expect(await helper().reply(to: ask()) == .problem(problem))
+        }
+    }
+
+    /// An old one has no such list, and says so as if it were an answer.
+    @Test func anOldOneIsTold() async {
+        program.answer("/api/v1/models", .init(body: #"{"error":"Unexpected endpoint or method."}"#))
+        #expect(await helper().reply(to: .models(Self.studio, nil)) == .problem(.nobodyThere))
+        #expect(OnlineProblem.nobodyThere.words(Self.studio, model: "").text.contains("Update LM Studio"))
     }
 }

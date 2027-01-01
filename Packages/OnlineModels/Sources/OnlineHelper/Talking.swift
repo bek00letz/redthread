@@ -34,10 +34,14 @@ protocol Talking: Sendable {
     func models(in data: Data) throws(OnlineProblem) -> (models: [OnlineCard], next: String?)
     func asking(_ question: OnlineQuestion, _ model: OnlineCard) -> Letter
     /// What was used counts also when the answer is of no use.
-    func answer(in data: Data) -> (Result<String, OnlineProblem>, Used)
+    /// - Parameter letter: what was sent. Some don't say that an answer was cut off, and only what was asked for shows it.
+    func answer(in data: Data, to letter: Letter) -> (Result<String, OnlineProblem>, Used)
     /// Reads the reason and not only the number: "too fast" and "no credit" can have the same one.
     func problem(_ refusal: Refusal, about: Asked) -> OnlineProblem
 }
+
+/// How much a question and its answer may take together where the app decides it, in tokens. More of it takes more memory.
+enum Room { static func tokens(memory: UInt64) -> Int { memory < 24 << 30 ? 8_192 : 16_384 } }
 
 extension Way {
     var talking: any Talking {
@@ -45,6 +49,7 @@ extension Way {
         case .anthropic: AnthropicWay()
         case .openAI, .likeOpenAI, .google: OpenAIWay(way: self)
         case .ollama: OllamaWay()
+        case .lmStudio: LMStudioWay()
         }
     }
 }

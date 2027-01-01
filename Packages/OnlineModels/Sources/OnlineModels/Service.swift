@@ -58,10 +58,11 @@ public enum Way: String, Codable, Hashable, Sendable {
     case google
     /// A program on this Mac. It is only ever talked to here.
     case ollama
+    case lmStudio = "lm-studio"
 
     public var isForThisMac: Bool {
         switch self {
-        case .ollama: true
+        case .ollama, .lmStudio: true
         case .anthropic, .openAI, .likeOpenAI, .google: false
         }
     }
@@ -89,6 +90,8 @@ public struct Service: Hashable, Sendable {
         public var identifier: String
         /// Where somebody gets it who doesn't have it.
         public var page: URL
+        /// What is the matter if nobody answers.
+        public var notOpen: String
         /// What helps if it is there and has no model.
         public var empty: String
         /// It answered, and wouldn't do this.
@@ -144,9 +147,9 @@ public struct Service: Hashable, Sendable {
     /// The service the app knows at this address, whatever the author calls it.
     public static func known(at address: ServiceAddress) -> Service? { (known + onThisMac).first { $0.address == address } }
 
-    private init(_ name: String, port: UInt16, _ way: Way, _ program: Program, prices: String, privacy: String, words: Words) {
+    private init(_ name: String, port: UInt16, _ way: Way, _ program: Program, prices: String? = nil, privacy: String, words: Words) {
         self.init(name, at: .onThisMac(port: port), way: way)
-        (self.program, self.words, pricesPage, privacyPage) = (program, words, URL(string: prices), URL(string: privacy))
+        (self.program, self.words, pricesPage, privacyPage) = (program, words, prices.flatMap { URL(string: $0) }, URL(string: privacy))
     }
 
     private static func day(_ year: Int, _ month: Int, _ day: Int) -> Date {
@@ -160,7 +163,7 @@ public struct Service: Hashable, Sendable {
             "Ollama", port: 11_434, .ollama,
             Program(
                 identifier: "com.electron.ollama", page: URL(string: "https://ollama.com/download/mac")!,
-                empty: "It has no model yet. Download one there, and it appears here.",
+                notOpen: "Ollama isn’t open.", empty: "It has no model yet. Download one there, and it appears here.",
                 notAllowed: "Ollama wants you to sign in for its online models, or they are turned off there. Change that in Ollama."
             ),
             prices: "https://ollama.com/pricing", privacy: "https://ollama.com/privacy",
@@ -168,6 +171,22 @@ public struct Service: Hashable, Sendable {
                 models: "Models that run on this Mac", cost: "It needs no key.",
                 payment: "This model runs online, and Ollama counts that against your plan there.",
                 promise: "This model runs on Ollama’s servers and not on this Mac. Ollama says it doesn’t keep what is sent or train on it.",
+                lookedUp: day(2027, 1, 1), keyStarts: []
+            )
+        ),
+        // It can have another computer answer, and doesn't say so. So everything there is asked about.
+        Service(
+            "LM Studio", port: 1_234, .lmStudio,
+            Program(
+                identifier: "ai.elementlabs.lmstudio", page: URL(string: "https://lmstudio.ai/download")!,
+                notOpen: "LM Studio isn’t open, or its server is off. You turn that on there, under Developer.",
+                empty: "It has no model yet. Download one there, and it appears here.",
+                notAllowed: "LM Studio wants a token from every app. Turn that off there, in the server’s settings under Developer."
+            ),
+            privacy: "https://lmstudio.ai/docs/developer/core/lmlink",
+            words: Words(
+                models: "Models that run on this Mac", cost: "It needs no key.", payment: "They cost nothing.",
+                promise: "LM Studio can have another computer answer that you linked there, and the app can’t see whether it does. Without such a link the text stays on this Mac.",
                 lookedUp: day(2027, 1, 1), keyStarts: []
             )
         ),

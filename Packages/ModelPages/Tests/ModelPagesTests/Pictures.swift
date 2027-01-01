@@ -75,8 +75,9 @@ struct Pictures {
         }
         let list = [("lamp:8b", 5_200_000_000, ""), ("lamp:14b", 9_300_000_000, ""), ("huge:30b", 19_000_000_000, ""), ("lamp:400b-cloud", 384, #","remote_host":"https://ollama.com:443""#)]
             .map { #"{"name":"\#($0)","size":\#($1)\#($2)}"# }.joined(separator: ",")
+        let studio = #"{"type":"llm","key":"tarrow/lamp-8b","display_name":"Lamp 8B","size_bytes":4600000000,"max_context_length":131072}"#
         bench.helper.answer { request in
-            (200, request.httpMethod == "GET" ? "{\"models\":[\(list)]}" : #"{"message":{"content":"\#(Invented.good)"},"done":true,"done_reason":"stop"}"#)
+            (200, request.httpMethod == "GET" ? "{\"models\":[\(request.url!.path() == "/api/tags" ? list : studio)]}" : #"{"message":{"content":"\#(Invented.good)"},"done":true,"done_reason":"stop"}"#)
         }
         func looked(_ models: Models) async throws -> Adding {
             let adding = Adding(models) {}, looking = Task { await adding.lookAround() }

@@ -38,7 +38,7 @@ enum Fit: Int, Comparable {
 
     /// Nil for one that runs elsewhere, or whose size nobody says.
     init?(_ card: OnlineCard, memory: Int) {
-        guard card.place == .thisMac, let bytes = card.bytes else { return nil }
+        guard card.mayBeHere, let bytes = card.bytes else { return nil }
         // About a gigabyte for 8,000 tokens of text, as with a model of 8 billion parts.
         let needed = Double(bytes) + Double(card.holds ?? 8_192) * 125_000, share = needed / Double(memory)
         // The rest is for macOS, this app and whatever else is open.
@@ -47,31 +47,38 @@ enum Fit: Int, Comparable {
 }
 
 extension OnlineCard {
+    var mayBeHere: Bool { place == .thisMac || place == .thisMacOrAnother }
     /// "5.2 GB"
     private var size: String? { bytes.map { $0.formatted(.byteCount(style: .file)) } }
 
     /// Behind its name in the menu.
     func short(memory: Int) -> String {
-        if place != .thisMac { return "online" }
+        if !mayBeHere { return "online" }
         let fits = switch Fit(self, memory: memory) { case .slow: "slow on this Mac"; case .tooBig: "too big for this Mac"; case .fine, nil: String?.none }
         return [size, fits].compactMap(\.self).joined(separator: ", ")
     }
 
     /// Below the menu, for the one that is chosen.
     func long(_ service: Service, memory: Int) -> String {
-        if place != .thisMac { return "Runs on \(service.name)’s servers and not on this Mac. You are asked before a book is sent." }
-        let mac = memory.formatted(.byteCount(style: .memory))
+        let start: String
+        switch place {
+        case .thisMac: start = "Runs on this Mac."
+        case .thisMacOrAnother: start = "Runs on this Mac, unless you linked another computer in \(service.name). You are asked before a book goes there."
+        case .online, nil: return "Runs on \(service.name)’s servers and not on this Mac. You are asked before a book is sent."
+        }
+        // The number stays with its unit at the end of a line.
+        let mac = memory.formatted(.byteCount(style: .memory)).replacing(" ", with: "\u{a0}"), size = size?.replacing(" ", with: "\u{a0}")
         switch Fit(self, memory: memory) {
-        case .fine: return "Runs on this Mac. Its \(size ?? "") fit well in the \(mac) of memory."
-        case .slow: return "Runs on this Mac. With \(size ?? "") of \(mac) of memory, the Mac may get slow while it reads."
-        case .tooBig: return "Probably too big. It needs \(size ?? "") of memory and room for the text, and this Mac has \(mac) for everything."
-        case nil: return "Runs on this Mac. \(service.name) doesn’t say how big it is."
+        case .fine: return "\(start) Its \(size ?? "") fit well in the \(mac) of memory."
+        case .slow: return "\(start) With \(size ?? "") of \(mac) of memory, the Mac may get slow while it reads."
+        case .tooBig: return "Probably too big for this Mac. It needs \(size ?? "") of memory and room for the text, and there are \(mac) for everything.\(place == .thisMac ? "" : " You are asked before a book goes there.")"
+        case nil: return "\(start) \(service.name) doesn’t say how big it is."
         }
     }
 
     /// The largest that fits well comes first, because larger ones read better, and those online come last.
     static func sorted(_ cards: [OnlineCard], memory: Int) -> [OnlineCard] {
-        func rank(_ card: OnlineCard) -> Int { card.place == .thisMac ? Fit(card, memory: memory)?.rawValue ?? 1 : 3 }
+        func rank(_ card: OnlineCard) -> Int { card.mayBeHere ? Fit(card, memory: memory)?.rawValue ?? 1 : 3 }
         return cards.enumerated().sorted { one, other in
             let (first, second) = (rank(one.element), rank(other.element))
             if first != second { return first < second }

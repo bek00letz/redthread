@@ -81,14 +81,14 @@ public enum OnlineProblem: Error, Codable, Hashable, Sendable {
             switch self {
             case .wrongKey, .notAllowed: return (program.notAllowed, [.goOn, .anotherModel])
             case .noCredit: return ("\(model) runs online, and your plan at \(name) doesn’t cover it just now.", open(service.pricesPage) + [.goOn, .anotherModel])
-            case .nobodyThere: return ("Something else answers where \(name) should. Quit \(name) and open it again.", [.goOn, .anotherModel])
+            case .nobodyThere: return ("Something else answers where \(name) should, or it is an old version. Update \(name), or quit it and open it again.", [.goOn, .anotherModel])
             case .otherAddress: return ("\(name) wants to send this on to another address. Nothing goes there.", [.goOn, .anotherModel])
             case .modelGone: return ("\(model) isn’t in \(name) any more as you added it. Pick another, or add it again.", [.anotherModel])
             default: break
             }
         }
         switch self {
-        case .notOpen: return ("\(name) isn’t open. Reading goes on when it is.", [.openProgram, .anotherModel])
+        case .notOpen: return ("\(service.program?.notOpen ?? "\(name) isn’t open.") Reading goes on by itself once it answers.", [.openProgram, .anotherModel])
         case .noRoom: return ("This Mac has too little memory free for \(model). Close other apps and choose Go on, or pick a smaller model.", [.goOn, .anotherModel])
         case .noKey: return ("There is no key for \(name).", [.pasteKey, .anotherModel])
         case .keyNotRead: return ("This Mac didn’t hand over the key for \(name). Choose Go on to be asked by macOS again, or paste a key.", [.goOn, .pasteKey])

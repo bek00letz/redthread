@@ -88,6 +88,8 @@ public struct OnlineCard: Codable, Hashable, Sendable {
     public enum Place: String, Codable, Sendable {
         /// Nothing leaves this Mac.
         case thisMac
+        /// Another computer of the author's may answer, and nobody says which one does.
+        case thisMacOrAnother = "this-mac-or-another"
         case online
     }
 

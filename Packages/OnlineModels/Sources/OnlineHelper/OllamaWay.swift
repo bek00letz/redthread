@@ -10,7 +10,7 @@ struct OllamaWay: Talking {
     /// Some can't be told not to think, and it counts as part of the answer.
     private static let thinking = 2_000
 
-    init(memory: UInt64 = ProcessInfo.processInfo.physicalMemory) { room = memory < 24 << 30 ? 8_192 : 16_384 }
+    init(memory: UInt64 = ProcessInfo.processInfo.physicalMemory) { room = Room.tokens(memory: memory) }
 
     private struct Listing: Decodable {
         struct Model: Decodable {
@@ -50,7 +50,8 @@ struct OllamaWay: Talking {
     func listing(after: String?) -> Letter { Letter(path: "api/tags") }
 
     func models(in data: Data) throws(OnlineProblem) -> (models: [OnlineCard], next: String?) {
-        guard let listing = try? JSONDecoder().decode(Listing.self, from: data) else { throw .unreadable }
+        // Whatever this is, it isn't Ollama.
+        guard let listing = try? JSONDecoder().decode(Listing.self, from: data) else { throw .nobodyThere }
         return (listing.models.filter(writes).map(card), nil)
     }
 
@@ -76,7 +77,7 @@ struct OllamaWay: Talking {
         return Letter(path: "api/chat", body: try? JSONEncoder().encode(asking))
     }
 
-    func answer(in data: Data) -> (Result<String, OnlineProblem>, Used) {
+    func answer(in data: Data, to letter: Letter) -> (Result<String, OnlineProblem>, Used) {
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { return (.failure(.unreadable), Used()) }
         let used = Used(read: answer.prompt_eval_count?.value, written: answer.eval_count?.value)
         switch answer.done_reason {

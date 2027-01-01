@@ -26,6 +26,8 @@ nonisolated final class RehearsedService: OnlineHelping {
         // A program on this Mac, with one model that runs here and one that doesn't.
         case .models(let service, nil):
             guard service.program != nil else { return .problem(.noKey) }
+            // The other one is there and isn't open.
+            guard service == Service.onThisMac[0] else { return .problem(.notOpen) }
             return .models([
                 OnlineCard(id: "wick:8b", holds: 8_192, place: .thisMac, bytes: 5_200_000_000), OnlineCard(id: "wick:400b-cloud", holds: 200_000, place: .online),
             ])

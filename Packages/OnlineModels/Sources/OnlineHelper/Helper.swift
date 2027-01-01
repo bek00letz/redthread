@@ -98,7 +98,7 @@ public actor Helper {
         _ question: OnlineQuestion, _ service: Service, _ key: ServiceKey?, _ model: OnlineCard
     ) async throws(NoAnswer) -> (Result<String, OnlineProblem>, Used) {
         let way = service.way.talking
-        let (answer, used) = way.answer(in: try await send(way.asking(question, model), to: service, key, about: .question))
+        let letter = way.asking(question, model), (answer, used) = way.answer(in: try await send(letter, to: service, key, about: .question), to: letter)
         return (answer.flatMap { $0.utf8.count > Self.longestAnswer ? .failure(.unreadable) : .success($0) }, used)
     }
 

@@ -170,7 +170,7 @@ public final class Models {
             let model = OnlineModel(added.card, at: added.service, for: job.rawValue, of: book, helper: helper, keys: keys, state: state)
             let line = lines[id] ?? ModelLine()
             lines[id] = line
-            return ReadingModel(SharedModel(model, line: line), for: [job], waitsForAuthor: !added.isOnThisMac, extraTime: added.isOnThisMac ? .seconds(120) : .zero)
+            return ReadingModel(SharedModel(model, line: line), for: [job], waitsForAuthor: !added.isOnThisMac, extraTime: added.service.program != nil && added.card.mayBeHere ? .seconds(120) : .zero)
         }
     }
 

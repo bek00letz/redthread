@@ -321,7 +321,7 @@ public final class Adding {
         switch check {
         case .nothingYet: return nil
         case .looking: return ("Looking which models there are…", "Only the key goes to \(service).")
-        case .trying where chosen?.place == .thisMac: return ("Trying it…", "On a page we made up. \(service) loads the model first, so this can take a minute.")
+        case .trying where isProgram && chosen?.mayBeHere == true: return ("Trying it…", "On a page we made up. \(service) loads the model first, so this can take a minute.")
         case .trying: return ("Trying it…", "On a page we made up. Nothing of yours is sent.")
         case .works(let result): return (result.isGoodForChapters ? "It works" : "It works, but only for names", result.words)
         case .keyOf(let owner): return ("This is a key for \(owner.name)", "You can tell by how it begins. It only works there, so it wasn’t sent.")
@@ -334,7 +334,7 @@ public final class Adding {
             case .busy: "\(service.name) is busy just now. Try again in a moment."
             case .tooSlow: "\(service.name) is taking too long. Try again, or pick another model."
             case .noHelper, .failed: "\(service.name) can’t be reached. Try again in a moment."
-            case .notOpen: "\(service.name) isn’t open, and it has the model."
+            case .notOpen: service.program?.notOpen ?? "\(service.name) isn’t open."
             case .noRoom: "This Mac has too little memory free for \(chosen?.title ?? "it"). Close other apps and try again, or pick a smaller model."
             // These are about keys and sites. A program on this Mac has words of its own for them.
             case .modelGone where service.program != nil, .noCredit where service.program != nil: problem.words(service, model: chosen?.title ?? "It").text

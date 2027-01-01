@@ -242,10 +242,10 @@ private struct ProgramRow: View {
         case .looking: return "Looking whether it is open…"
         case .models(let cards):
             func counted(_ count: Int) -> String { "\(count.formatted()) \(count == 1 ? "model" : "models")" }
-            let here = cards.filter { $0.place == .thisMac }.count, online = cards.count - here
+            let here = cards.filter(\.mayBeHere).count, online = cards.count - here
             return here == 0 ? "\(counted(online)), online" : online == 0 ? counted(here) : "\(counted(here)), and \(online.formatted()) online"
         case .empty: return service.program?.empty ?? ""
-        case .closed: return "It isn’t open. Open it to see its models."
+        case .closed: return "\(service.program?.notOpen ?? "") Press to open it."
         case .opening: return "Opening…"
         case .missing: return "Runs models on this Mac. It wasn’t found here, and you can get it on their site."
         case .problem(let problem): return problem.words(service, model: "").text
