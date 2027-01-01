@@ -386,6 +386,6 @@ The author's reason is the measure for all of it: "I want it in the sidebar so y
 
 **Unfinished:**
 
-1. It is out of sight in the app people get. `OnlineParts.offersWording` is the one switch, and it is on in rehearsals only. It goes on when the window tests (`App/UITests/WordingTests.swift`) have passed on GitHub. They were written and compiled, and never ran.
+1. It is on since 1 January 2027, when its window tests had passed. `OnlineParts.offersWording` is the one switch: everything about it is there, in Settings as well, or nothing is.
 2. There is no shortcut yet. The author chooses it.
 3. No real model was ever asked, so nobody knows yet how good the versions are, or how often "nothing gets in the way" is the answer.

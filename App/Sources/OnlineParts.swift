@@ -10,12 +10,7 @@ import OnlineModels
 /// real keychain. Neither is touched before the author has added a model.
 enum OnlineParts {
     /// Whether the app helps with words that are selected. Everything about it is there, in Settings as well, or nothing is.
-    static var offersWording: Bool {
-        #if DEBUG
-        if Rehearsal.wantsModels { return true }
-        #endif
-        return false
-    }
+    static let offersWording = true
 
     static let models: Models = {
         #if DEBUG
