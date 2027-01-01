@@ -472,7 +472,7 @@ struct AnswerTests {
         let names = ["Ilse Brandtov", "Tobbin", "Tobin", "Grelk"].map { Suggestion.Name($0, .person) }
         let reader = try await open([text], names), world = reader.session.project.worlds[0].id
         let known = reader.reading!.spellings
-        #expect(known.isSuperset(of: ["Ilse", "Brandtov", "Brandtov’s", "Brandtov's", "Tobin", "Grelk’s"]))
+        #expect(known.isSuperset(of: ["Ilse", "Brandtov", "Tobin", "Grelk"]))
         // Written once and nearly like another name, it may be a slip.
         #expect(known.isDisjoint(with: ["Tobbin", "ilse", "slept"]))
         try reader.keep(.kind("Tobbin", .person, in: world), .notAName("Grelk", in: world))
@@ -491,11 +491,20 @@ struct AnswerTests {
         await reader.close()
     }
 
+    /// "The Fenns" looks like a slip of "Fenn", and is more than one of them.
+    @Test func aFamilyIsNoSlipOfItsName() async throws {
+        let text = "Everyone liked Tobin Varrol. Tobin Varrol sat down. Nobody visited the Varrols. Nobody liked Varrul."
+        let reader = try await open([text], [.init("Tobin Varrol", .person), .init("Varrols", .person), .init("Varrul", .person)])
+        let known = OwnWords(reader.reading!.spellings)
+        #expect(known.contains("Varrols") && known.contains("Varrols’") && !known.contains("Varrul"))
+        await reader.close()
+    }
+
     /// Whoever checks spelling asks the session. It hears of names from a finished reading, and of nothing while somebody types.
     @Test func theSpellingCheckerKnowsTheNamesTheBookKnows() async throws {
         let reader = try await open(["Everyone liked Ilse Brandtov. Ilse Brandtov slept. Then Grelk laughed. Grelk sat down."], ["Ilse Brandtov", "Grelk", "Marrek"].map { .init($0, .person) })
-        let session = reader.session, names = session.names, world = session.project.worlds[0].id, section = session.project.outline.all[0]
-        #expect(["Ilse", "Brandtov", "Brandtov’s", "Brandtov's", "Grelk", "Grelk’s"].allSatisfy(names.contains))
+        let session = reader.session, names = session.knownWords, world = session.project.worlds[0].id, section = session.project.outline.all[0]
+        #expect(["Ilse", "Brandtov", "Brandtov’s", "Brandtov's", "Brandtovs", "Brandtovs’", "BRANDTOV", "Grelk", "Grelk’s"].allSatisfy(names.contains))
         #expect(!names.contains("slept") && !names.contains("Marrek"))
         // Not a name is an answer like any other, and so is taking it back.
         try reader.keep(.notAName("Grelk", in: world))

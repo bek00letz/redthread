@@ -59,17 +59,17 @@ class CheckedView: NSTextView {
 
     var choices = TypingChoices.shared
     private weak var attention: WritingAttention?
-    private weak var names: KnownNames?
+    private weak var knownWords: KnownWords?
 
     func checks(for session: ProjectSession) {
         attention = session.attention
-        names = session.names
+        knownWords = session.knownWords
         for choice in TypingChoices.Choice.allCases { self[keyPath: choice.key] = choices[choice] }
         NotificationCenter.default.addObserver(self, selector: #selector(choicesChanged), name: TypingChoices.didChange, object: choices)
         session.attention.observe(self) { [weak self] event in
             if event == .rested || event == .turned { self?.showWaitingMarks() }
         }
-        session.names.observe(self) { [weak self] in
+        session.knownWords.observe(self) { [weak self] in
             if self?.attention?.state != .writing { self?.showWaitingMarks() }
         }
     }
@@ -142,7 +142,7 @@ class CheckedView: NSTextView {
     /// For words that are not checked at all.
     func isLeftAlone(_ range: NSRange) -> Bool { false }
 
-    private func isRight(_ range: NSRange) -> Bool { isLeftAlone(range) || isName(range) }
+    private func isRight(_ range: NSRange) -> Bool { isLeftAlone(range) || isKnown(range) }
 
     /// Some words are left alone now that were checked before.
     func forgetMarks(in ranges: [NSRange]) {
@@ -152,9 +152,9 @@ class CheckedView: NSTextView {
         }
     }
 
-    private func isName(_ range: NSRange) -> Bool {
-        guard let names, let text = textStorage?.string as NSString?, range.length > 0, range.upperBound <= text.length else { return false }
-        return names.contains(text.substring(with: range))
+    private func isKnown(_ range: NSRange) -> Bool {
+        guard let knownWords, let text = textStorage?.string as NSString?, range.length > 0, range.upperBound <= text.length else { return false }
+        return knownWords.contains(text.substring(with: range))
     }
 
     private func marks(_ key: NSAttributedString.Key, in range: NSRange) -> [(range: NSRange, mark: Int)] {

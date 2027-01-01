@@ -72,15 +72,15 @@ struct SpellingTests {
     func names() {
         check(page, wrong: ["wrnog", "Kamrik"])
         #expect(marks(page) == ["wrnog", "Kamrik"])
-        bench.session.names.words = ["Kamrik Vole", "Kamrik Vole’s"]
+        bench.session.knownWords.names = ["Kamrik Vole"]
         #expect(marks(page) == ["wrnog"])
         check(page, wrong: ["wrnog", "Kamrik"])
         #expect(marks(page) == ["wrnog"])
         // Nothing changes under the hands of the author, not even for the better.
-        bench.session.names.words = []
+        bench.session.knownWords.names = []
         check(page, wrong: ["wrnog", "Kamrik"])
         bench.type(" On.")
-        bench.session.names.words = ["Kamrik"]
+        bench.session.knownWords.names = ["Kamrik"]
         #expect(marks(page) == ["wrnog", "Kamrik"])
         attention.turned()
         #expect(marks(page) == ["wrnog"])
@@ -88,11 +88,11 @@ struct SpellingTests {
 
     @Test("While the author writes no name is looked up. What the book knows at the pause decides")
     func looksUpInThePause() {
-        bench.session.names.words = ["Kamrik", "Kamrik’s", "Kamrik's"]
+        bench.session.knownWords.names = ["Kamrik"]
         bench.type(" Kamrik’s Orvane slept.")
         check(page, wrong: ["Kamrik’s", "Orvane"])
         // Said while the mark waits: the one is no name after all, and the other is one.
-        bench.session.names.words = ["Orvane"]
+        bench.session.knownWords.names = ["Orvane"]
         #expect(marks(page) == [])
         attention.turned()
         #expect(marks(page) == ["Kamrik’s"])

@@ -119,8 +119,8 @@ public final class ProjectSession {
     /// Whether the author is writing right now. Every letter is told to it here, wherever it was typed.
     public let attention: WritingAttention
 
-    /// The names that spelling leaves alone. Empty until somebody has read the book for them.
-    public let names = KnownNames()
+    /// The words that spelling leaves alone. It has no names until somebody has read the book for them.
+    public let knownWords = KnownWords()
 
     private var ids: IdentityMaker
     private let journal: JournalKeeper
