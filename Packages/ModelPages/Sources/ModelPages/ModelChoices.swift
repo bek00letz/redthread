@@ -27,7 +27,7 @@ public struct AddedModel: Codable, Hashable, Identifiable, Sendable {
     public init(_ card: OnlineCard, at service: Service, isGoodForTies: Bool = true) { (self.card, self.service, self.isGoodForTies) = (card, service, isGoodForTies) }
 
     public var id: String { "\(service.address)#\(card.id)" }
-    public var name: String { card.name }
+    public var name: String { card.title }
 }
 
 public enum ModelChoice: Codable, Hashable, Sendable {
@@ -71,7 +71,12 @@ public struct ModelChoices: Codable, Hashable, Sendable {
 
     /// The first one does everything from now on, because that is what somebody adds it for. Another one only stands ready.
     public mutating func add(_ model: AddedModel) {
-        if let index = added.firstIndex(where: { $0.id == model.id }) { added[index] = model } else { added.append(model) }
+        var model = model
+        if let index = added.firstIndex(where: { $0.service.address == model.service.address && $0.card.bareID == model.card.bareID }) {
+            // The service writes it another way now. What it does and its answers go by the name it had.
+            if added[index].id != model.id { (model.card.id, model.card.name) = (added[index].card.id, added[index].card.name) }
+            added[index] = model
+        } else { added.append(model) }
         if case .added = everything { return }
         everything = .added(model.id)
     }

@@ -77,7 +77,7 @@ struct Direct: OnlineHelping {
 }
 
 enum Invented {
-    static let anthropic = Service.known[0], openAI = Service.known[1]
+    static let anthropic = Service.known[0], openAI = Service.known[1], google = Service.known[2]
     static let copy = Service("Tarrow Models", at: ServiceAddress("https://models.example/v1")!)
     /// Made up, and long enough to be found again wherever it shouldn't be.
     static let secret = "invented-key-0123456789"

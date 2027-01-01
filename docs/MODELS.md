@@ -118,7 +118,7 @@ Services say these apart: a wrong key, no credit, too fast, too long and a missi
 | [OpenRouter](https://openrouter.ai/docs/guides/privacy/provider-logging), a middleman | Depends on who answers | Depends on who answers | Yes. The app would ask it, with every question, to use only those that keep nothing |
 
 - The question shows this line for the service, with the date we looked and a link. For "Another service" it says "We don't know what this service does with your text."
-- For Google it asks to check that the key is a paid one.
+- For Google it says first what an unpaid key means, that the app can't see which kind a key is, and where to look: "Plan", beside the project on the page for keys. A button opens that page.
 
 ## 4. Cost
 
@@ -259,7 +259,9 @@ public protocol LanguageModel: Sendable {
 
 **New services.** Four ways of talking cover them: the one most services copied from OpenAI, Anthropic's, Ollama's own (the only one in which the app can set how much text fits), and Apple's.
 
-- A service is a row in a table: name, address, way of talking, pages for keys, prices and privacy.
+- A service is one entry in a table, `Service.known`: name, address, way of talking, its pages, and everything the app says about it and no other. That is what its models are called, what a key costs, what it does with a text and when we looked, and how its keys begin. A test says which words a new one still lacks.
+- **Google** (1 January 2027) talks the copied way, at the address it has for that. Its list doesn't say what a model is for, so the app goes by the names: what is made for pictures, sound, live talk, search or robots is left out. "models/" before a name isn't shown and isn't sent.
+- **One that was typed in before the app knew it** becomes the known one as soon as the choices are read, because key, yes and answers go by the address. Nothing is asked or paid again.
 - New **models** appear by themselves, from the service's list.
 - New **services** work at once through "Another service". A row with a name comes with an update.
 - The table is not loaded from the internet. That would be a request nobody said yes to, and whoever changed the table could send books elsewhere.

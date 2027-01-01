@@ -67,6 +67,12 @@ public struct OnlineCard: Codable, Hashable, Sendable {
     /// What it is asked for with.
     public var id: String
     public var name: String
+    /// How it is shown. Some services write "models/" before every one.
+    public var title: String { Self.bare(name) }
+    /// What it is called, with or without that.
+    public var bareID: String { Self.bare(id) }
+    private static func bare(_ name: String) -> String { name.hasPrefix("models/") && name.count > 7 ? String(name.dropFirst(7)) : name }
+
     /// How much it takes at once, counted as it counts. Nil if the service doesn't say.
     public var holds: Int?
     public var mostTokens: Int?

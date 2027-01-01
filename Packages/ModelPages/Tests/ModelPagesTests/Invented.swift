@@ -88,7 +88,7 @@ actor PretendKeys: KeyStore {
 }
 
 enum Invented {
-    static let anthropic = Service.known[0], openAI = Service.known[1]
+    static let anthropic = Service.known[0], openAI = Service.known[1], google = Service.known[2]
     static let copy = Service("Tarrow Models", at: ServiceAddress("https://models.example/v1")!)
     static let secret = "invented-key-0123456789"
     /// Three ties of the page we made up.
