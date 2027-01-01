@@ -20,7 +20,7 @@ public final class Models {
     @ObservationIgnored let helper: any OnlineHelping
     @ObservationIgnored let keys: any KeyStore
     @ObservationIgnored public let state: OnlineState
-    @ObservationIgnored private let apple: ReadingModel?
+    @ObservationIgnored private let apple: SharedModel?
     @ObservationIgnored let programs: Programs?
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var lines: [AddedModel.ID: ModelLine] = [:]
@@ -35,13 +35,19 @@ public final class Models {
         case trouble
     }
 
+    /// What there is to choose a model for. Help with wording stands there once the app shows it somewhere.
+    @ObservationIgnored let jobs: [Job]
+
     private enum Key { static let choices = "Models", books = "ModelsBooks" }
 
     /// - Parameter apple: the model that comes with macOS.
     /// - Parameter programs: others on this Mac. Nil if nobody is to look for them.
+    /// - Parameter offersWording: whether the author can ask for help with wording anywhere.
     public init(
-        helper: any OnlineHelping, keys: any KeyStore, apple: ReadingModel?, programs: Programs? = nil, defaults: UserDefaults = .standard, state: OnlineState = OnlineState()
+        helper: any OnlineHelping, keys: any KeyStore, apple: SharedModel?, programs: Programs? = nil, defaults: UserDefaults = .standard, state: OnlineState = OnlineState(),
+        offersWording: Bool = false
     ) {
+        jobs = offersWording ? Job.allCases : Job.reading
         (self.helper, self.keys, self.apple, self.programs, self.defaults, self.state) = (helper, keys, apple, programs, defaults, state)
         choices = defaults.data(forKey: Key.choices).flatMap { try? JSONDecoder().decode(ModelChoices.self, from: $0) } ?? ModelChoices()
         books = defaults.data(forKey: Key.books).flatMap { try? JSONDecoder().decode([Book.ID: KnownBook].self, from: $0) } ?? [:]
@@ -99,6 +105,7 @@ public final class Models {
         changeBooks { books in for id in books.keys where book == nil || id == book {
             books[id]?.yeses.remove(address)
             books[id]?.jobs?[address] = nil
+            books[id]?.wording?.remove(address)
         } }
         return true
     }
@@ -123,17 +130,21 @@ public final class Models {
     func remember(_ book: Book, _ address: ServiceAddress, for jobs: [Job]) {
         changeBooks { books in
             var known = books[book.id] ?? KnownBook(title: book.title, form: book.form.name.string, yeses: [])
-            known.jobs = (known.jobs ?? [:]).merging([address: known.agreed(address).union(jobs)]) { $1 }
             (known.title, known.form) = (book.title, book.form.name.string)
-            known.yeses.insert(address)
+            let reading = jobs.compactMap(\.reading)
+            if !reading.isEmpty {
+                known.jobs = (known.jobs ?? [:]).merging([address: known.agreed(address).union(reading)]) { $1 }
+                known.yeses.insert(address)
+            }
+            if jobs.contains(.wording) { known.wording = (known.wording ?? []).union([address]) }
             books[book.id] = known
         }
     }
 
     /// Jobs that came after the yes. It said what the text goes for, so the author is told.
     func new(_ jobs: [Job], _ book: Book, _ address: ServiceAddress) -> [Job] {
-        let agreed = books[book.id]?.agreed(address) ?? KnownBook.first
-        return jobs.filter { !agreed.contains($0) }
+        let known = books[book.id], agreed = known?.agreed(address) ?? KnownBook.first
+        return jobs.filter { job in job.reading.map { !agreed.contains($0) } ?? (known?.wording?.contains(address) != true) }
     }
 
     /// The name of a book the author renamed since. Books that were never sent aren't written down.
@@ -148,9 +159,11 @@ public final class Models {
     }
 
     /// Why the author is asked about a book they may remember a yes for.
-    func reason(_ book: Book, _ address: ServiceAddress) -> Consent.Reason? {
-        if books[book.id]?.yeses.contains(address) == true { return .lostNote }
-        return books.contains { $0.key != book.id && Book.project($0.key) == Book.project(book.id) && $0.value.yeses.contains(address) } ? .anotherFile : nil
+    func reason(_ book: Book, _ address: ServiceAddress, for jobs: [Job]) -> Consent.Reason? {
+        // One for a few words is nothing they would remember where chapters go.
+        func had(_ known: KnownBook) -> Bool { known.yeses.contains(address) || jobs == [.wording] && known.wording?.contains(address) == true }
+        if let known = books[book.id], had(known) { return .lostNote }
+        return books.contains { $0.key != book.id && Book.project($0.key) == Book.project(book.id) && had($0.value) } ? .anotherFile : nil
     }
 
     // MARK: Reading
@@ -158,25 +171,29 @@ public final class Models {
     /// Who reads this book now.
     /// - Parameter book: its identity, asked before every question. An open book can become another one, such as by "Save as".
     public func readingModel(for book: @escaping @Sendable () -> Book.ID) -> ReadingModel {
-        ReadingModel(Dictionary(uniqueKeysWithValues: Job.allCases.compactMap { job in part(job, book).map { (job, $0) } }))
+        ReadingModel(Dictionary(uniqueKeysWithValues: ReadingJob.allCases.compactMap { job in
+            guard let job = Job(rawValue: job.rawValue), let reading = job.reading, let (model, added) = doing(job, book) else { return nil }
+            return (reading, ReadingModel(model, for: [reading], waitsForAuthor: added.map { !$0.isOnThisMac } ?? false, extraTime: added?.extraTime ?? .zero))
+        }))
     }
 
-    private func part(_ job: Job, _ book: @escaping @Sendable () -> Book.ID) -> ReadingModel? {
+    /// Who does a job, and the model the author added for that. Every job of one model waits in the same line.
+    func doing(_ job: Job, _ book: @escaping @Sendable () -> Book.ID) -> (SharedModel, AddedModel?)? {
         switch choices.doing(job) {
-        case .apple: return apple
+        case .apple: return apple.map { ($0, nil) }
         case .nobody: return nil
         case .added(let id):
             guard let added = choices.model(id) else { return nil }
-            let model = OnlineModel(added.card, at: added.service, for: job.rawValue, of: book, helper: helper, keys: keys, state: state)
+            let model = OnlineModel(added.card, at: added.service, for: job.rawValue, of: book, helper: helper, keys: keys, state: state, isForAuthor: job.reading == nil)
             let line = lines[id] ?? ModelLine()
             lines[id] = line
-            return ReadingModel(SharedModel(model, line: line), for: [job], waitsForAuthor: !added.isOnThisMac, extraTime: added.service.program != nil && added.card.mayBeHere ? .seconds(120) : .zero)
+            return (SharedModel(model, line: line), added)
         }
     }
 
     /// Why an online model isn't asked for this book now, and what helps.
     public func trouble(in book: String) -> ModelTrouble? {
-        for model in choices.working {
+        for model in choices.reading {
             guard let halt = state.halt(model.service.address, model: model.card.id, book: book) else { continue }
             return ModelTrouble(halt.problem, model, gaveUp: halt.until == nil)
         }
@@ -207,11 +224,15 @@ struct KnownBook: Codable, Equatable {
     var form: String
     var yeses: Set<ServiceAddress>
     /// What each yes was for, as the author was told. Nil in notes of builds that had only the first two.
-    var jobs: [ServiceAddress: Set<Job>]?
+    var jobs: [ServiceAddress: Set<ReadingJob>]?
+    /// Where they were told that words they ask about go. Apart from the others, because a build that doesn't know it couldn't read them.
+    var wording: Set<ServiceAddress>?
 
-    static let first: Set<Job> = [.names, .ties]
+    var hasYes: Bool { !yeses.isEmpty || wording?.isEmpty == false }
+
+    static let first: Set<ReadingJob> = [.names, .ties]
     /// Nobody had to be told of these two apart, and one yes was for both.
-    func agreed(_ address: ServiceAddress) -> Set<Job> { Self.first.union(yeses.contains(address) ? jobs?[address] ?? [] : []) }
+    func agreed(_ address: ServiceAddress) -> Set<ReadingJob> { Self.first.union(yeses.contains(address) ? jobs?[address] ?? [] : []) }
 }
 
 /// Why nothing is asked, where the reading is.

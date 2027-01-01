@@ -106,7 +106,7 @@ public struct ModelStrip: View {
     // MARK: The quick change
 
     @ViewBuilder private var choices: some View {
-        ForEach(Job.allCases, id: \.self) { job in
+        ForEach(Job.reading, id: \.self) { job in
             Menu {
                 Picker(job.name, selection: Binding(get: { models.choices.own(job) }, set: { models.choose($0, for: job) })) {
                     choice("Same as everything else", models.choices.name(models.choices.everything), nil)

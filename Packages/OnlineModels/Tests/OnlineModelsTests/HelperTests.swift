@@ -77,6 +77,44 @@ struct HelperTests {
         #expect(network.sent.isEmpty)
     }
 
+    /// The author was asked about a sentence. That is no yes to their chapters.
+    @Test func aYesForOneJobIsForNoOther() async {
+        let helper = await helper(network, notebook), address = Invented.anthropic.address
+        let words = Invented.ask(Invented.anthropic, for: Errand(book: "book-1", job: "wording"))
+        #expect(await helper.reply(to: .sayYes(book: "book-1", Invented.anthropic, words: 8, only: "wording")) == .done)
+        #expect(await helper.reply(to: words) == .answer("Wenna", Used(read: 25, written: 7)))
+        #expect(await helper.reply(to: Invented.ask(Invented.anthropic)) == .problem(.noYes))
+        #expect(await helper.reply(to: .readOn(book: "book-1", address, words: 100)) == .problem(.noYes))
+        #expect(network.sent.count == 1)
+
+        // Asked about the chapters too, they said yes to everything, and a yes for one job takes nothing from that.
+        #expect(await helper.reply(to: .sayYes(book: "book-1", Invented.anthropic, words: 100)) == .done)
+        #expect(await helper.reply(to: .sayYes(book: "book-1", Invented.anthropic, words: 8, only: "wording")) == .done)
+        #expect(await helper.reply(to: .yeses(book: nil)) == .yeses([Yes(book: "book-1", address: address, given: Invented.day, most: 208)]))
+        #expect(await helper.reply(to: Invented.ask(Invented.anthropic)) == .answer("Wenna", Used(read: 25, written: 7)))
+    }
+
+    @Test func aFewWordsComeOnTopAndTakeNothingFromTheReading() async {
+        let helper = await helper(network, notebook), address = Invented.anthropic.address
+        #expect(await helper.reply(to: .alsoThese(book: "book-1", address, words: 8)) == .problem(.noYes), "It is no yes")
+        _ = await helper.reply(to: .sayYes(book: "book-1", Invented.anthropic, words: 50))
+        for _ in 0..<20 {
+            #expect(await helper.reply(to: .alsoThese(book: "book-1", address, words: 8)) == .done)
+            #expect(await helper.reply(to: Invented.ask(Invented.anthropic, for: Errand(book: "book-1", job: "wording"))) == .answer("Wenna", Used(read: 25, written: 7)))
+        }
+        guard case .yeses(let yeses, _) = await helper.reply(to: .yeses(book: nil)) else { return #expect(Bool(false)) }
+        #expect(yeses.map(\.left) == [100])
+        // Nobody gets a chapter through this door.
+        _ = await helper.reply(to: .alsoThese(book: "book-1", address, words: 90_000))
+        guard case .yeses(let after, _) = await helper.reply(to: .yeses(book: nil)) else { return #expect(Bool(false)) }
+        #expect(after.map(\.left) == [100 + Yes.few])
+    }
+
+    @Test func aYesFromBeforeIsForEverything() async {
+        notebook.put(#"[{"book":"book-1","address":"https://api.anthropic.com/v1","given":0,"most":100,"gone":0}]"#, "yeses")
+        #expect(await Helper(network, notebook).reply(to: Invented.ask(Invented.anthropic)) == .answer("Wenna", Used(read: 25, written: 7)))
+    }
+
     @Test func aYesNobodyCanReadIsNone() async {
         notebook.put("[{\"book\":", "yeses")
         let helper = await helper(network, notebook)

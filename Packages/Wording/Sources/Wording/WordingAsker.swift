@@ -51,21 +51,21 @@ public struct WordingAsker: Sendable {
         """
 
     /// What is asked, exactly as it goes.
-    public func question(about words: SelectedWords) -> ModelQuestion {
+    public static func question(about words: SelectedWords) -> ModelQuestion {
         var text = "Words:\n\(words.text)"
         if words.parts.first?.isInSpeech == true { text += "\n\nSomebody in the book says these words." }
         if !words.before.isEmpty { text += "\n\nBefore them:\n\(words.before)" }
         if !words.after.isEmpty { text += "\n\nAfter them:\n\(words.after)" }
         if !words.names.isEmpty { text += "\n\nNames:\n\(words.names.joined(separator: ", "))" }
         // A remark, and three versions that may each be a little longer. Other languages take more tokens for a letter.
-        let most = 200 + Self.mostVersions * (WordingRules.most(words.text.utf8.count) / 2 + 20)
-        return ModelQuestion(Self.instructions, about: text, mostTokens: most)
+        let most = 200 + mostVersions * (WordingRules.most(words.text.utf8.count) / 2 + 20)
+        return ModelQuestion(instructions, about: text, mostTokens: most)
     }
 
     /// Throws a `ModelProblem`, or `CancellationError` when nobody waits for it any more.
     public func ask(about words: SelectedWords) async throws -> WordingAnswer {
         if let problem = model.problem(in: words.language) { throw problem }
-        return try Self.read(try await Asking.$chapters.withValue([words.section.description]) { try await model.answer(question(about: words)) }, words)
+        return try Self.read(try await Asking.$chapters.withValue([words.section.description]) { try await model.answer(Self.question(about: words)) }, words)
     }
 
     /// Strict on purpose: a line of another shape is ignored, and a version that doesn't keep to the words is as if it had never come.

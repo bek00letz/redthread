@@ -39,19 +39,21 @@ nonisolated final class RehearsedService: OnlineHelping {
         case .ask(let question, let service, _, let model, let errand):
             if service.program != nil, model.place == .thisMac { return .answer("none", Used(read: 100, written: 1)) }
             return notes.withLock { notes in
-                guard notes.yeses.contains(where: { $0.book == errand.book && $0.address == service.address }) else { return .problem(.noYes) }
+                guard notes.yeses.contains(where: { $0.book == errand.book && $0.address == service.address && $0.holds(for: errand.job) }) else { return .problem(.noYes) }
                 var line = Sent(errand, to: service, model: model.id, at: Date())
                 (line.questions, line.words) = (1, OnlineQuestion.words(in: question.text))
                 notes.sent.append(line)
                 return .answer("none", Used(read: 100, written: 1))
             }
-        case .sayYes(let book, let service, let words):
+        case .sayYes(let book, let service, let words, let only):
             notes.withLock { notes in
                 notes.yeses.removeAll { $0.book == book && $0.address == service.address }
-                notes.yeses.append(Yes(book: book, address: service.address, given: Date(), most: Yes.most(shown: words)))
+                notes.yeses.append(Yes(book: book, address: service.address, given: Date(), most: Yes.most(shown: words), only: only))
             }
             return .done
         case .readOn(let book, let address, _):
+            return notes.withLock { $0.yeses.contains { $0.book == book && $0.address == address && $0.only == nil } } ? .done : .problem(.noYes)
+        case .alsoThese(let book, let address, _):
             return notes.withLock { $0.yeses.contains { $0.book == book && $0.address == address } } ? .done : .problem(.noYes)
         case .takeBack(let book, let address):
             notes.withLock { $0.yeses.removeAll { $0.address == address && (book == nil || $0.book == book) } }

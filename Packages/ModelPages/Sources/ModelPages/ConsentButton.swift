@@ -33,9 +33,10 @@ public enum ReadOutcome: Sendable {
         switch try? await models.helper.send(.yeses(book: book.id)) {
         case .yeses(let yeses, _):
             let address = part.model.service.address
-            guard let yes = yeses.first(where: { $0.address == address }) else {
+            // One for words they selected is none for chapters.
+            guard let yes = yeses.first(where: { yes in yes.address == address && part.jobs.allSatisfy { yes.holds(for: $0.rawValue) } }) else {
                 var consent = Consent(book, to: part.model, for: part.jobs, part.amount)
-                consent.reason = models.reason(book, address)
+                consent.reason = models.reason(book, address, for: part.jobs)
                 return .ask(consent)
             }
             // What is new stands beside the button. Within what was agreed to, that is enough.
@@ -58,7 +59,7 @@ public enum ReadOutcome: Sendable {
     return .read
 }
 
-/// "Send and read", in the question before a book goes to a service.
+/// "Send and read", in the question before a book goes to a service, or words of it.
 struct ConsentButton: View {
     let consent: Consent
     /// All that waits, also for other services.
@@ -69,7 +70,7 @@ struct ConsentButton: View {
 
     var body: some View {
         // Return doesn't press it. Nobody sends a book by hurrying through a sheet.
-        Button(consent.isAgain ? "Go on" : "Send and read", action: press).buttonStyle(MainButtonStyle()).disabled(isSending)
+        Button(consent.button, action: press).buttonStyle(MainButtonStyle()).disabled(isSending)
     }
 
     private func press() {
@@ -77,7 +78,7 @@ struct ConsentButton: View {
         isSending = true
         Task {
             defer { isSending = false }
-            switch try? await models.helper.send(.sayYes(book: consent.book.id, consent.service, words: consent.amount.words)) {
+            switch try? await models.helper.send(.sayYes(book: consent.book.id, consent.service, words: consent.amount.words, only: consent.isForWords ? Job.wording.rawValue : nil)) {
             case .done:
                 models.remember(consent.book, consent.service.address, for: consent.jobs)
                 onDone(await begin(consent.book, waiting, models))

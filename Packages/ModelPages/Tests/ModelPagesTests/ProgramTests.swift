@@ -60,7 +60,7 @@ import Testing
         #expect(models.choices.line == "Read by lamp:8b" && models.choices.added[0].isOnThisMac)
         #expect(bench.helper.told.allSatisfy { ["models", "tryOut"].contains($0) })
         let reading = models.readingModel(for: { "book-1" })
-        #expect(Job.allCases.allSatisfy { !reading.access(for: $0).waitsForAuthor && reading.access(for: $0).extraTime > .zero })
+        #expect(ReadingJob.allCases.allSatisfy { !reading.access(for: $0).waitsForAuthor && reading.access(for: $0).extraTime > .zero })
         #expect(bench.helper.requests.allSatisfy { $0.url?.host() == "127.0.0.1" })
     }
 
@@ -80,7 +80,7 @@ import Testing
         let model = AddedModel(OnlineCard(id: "lamp:400b-cloud", place: .online), at: Self.ollama)
         models.change { $0.add(model) }
         #expect(!model.isOnThisMac && model.whereabouts == "Online, Ollama")
-        #expect(Job.allCases.allSatisfy { models.readingModel(for: { "b" }).access(for: $0).waitsForAuthor })
+        #expect(ReadingJob.allCases.allSatisfy { models.readingModel(for: { "b" }).access(for: $0).waitsForAuthor })
         let consent = Consent(Invented.book, to: model, for: [.ties], Invented.waiting[.ties]!)
         #expect(consent.title == "Send “The Salt Ferry” to Ollama?" && consent.promise.text.contains("not on this Mac") && consent.tokens.contains("your plan there"))
     }
@@ -90,7 +90,7 @@ import Testing
         let studio = Service.onThisMac[1], card = OnlineCard(id: "lamp", place: .thisMacOrAnother, bytes: 4_600_000_000), model = AddedModel(card, at: studio)
         models.change { $0.add(model) }
         #expect(!model.isOnThisMac && model.whereabouts == "On this Mac or another of yours, LM Studio")
-        #expect(Job.allCases.allSatisfy { models.readingModel(for: { "b" }).access(for: $0).waitsForAuthor })
+        #expect(ReadingJob.allCases.allSatisfy { models.readingModel(for: { "b" }).access(for: $0).waitsForAuthor })
         #expect(models.readingModel(for: { "b" }).access(for: .ties).extraTime > .zero, "It has to be loaded too")
         #expect(card.long(studio, memory: 16 << 30).contains("You are asked before") && Fit(card, memory: 16 << 30) == .fine)
         let consent = Consent(Invented.book, to: model, for: [.ties], Invented.waiting[.ties]!)

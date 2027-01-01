@@ -34,7 +34,15 @@ public struct Consent: Hashable, Sendable, Identifiable {
     public var id: String { book.id + " " + model.service.address.description }
     var service: Service { model.service }
 
-    var title: String { isAgain ? "Go on sending “\(book.title)” to \(service.name)?" : "Send “\(book.title)” to \(service.name)?" }
+    /// It is about words the author selected, and no chapter goes.
+    var isForWords: Bool { jobs == [.wording] }
+
+    /// Before the first words the author asks about go to a service.
+    init(words question: ModelQuestion, of book: Book, to model: AddedModel) {
+        self.init(book, to: model, for: [.wording], ReadingAmount(chapters: 1, words: OnlineQuestion.words(in: question.text), questions: 1, tokens: question.tokensToRead))
+    }
+
+    var title: String { isForWords ? "Send these words to \(service.name)?" : isAgain ? "Go on sending “\(book.title)” to \(service.name)?" : "Send “\(book.title)” to \(service.name)?" }
 
     var why: String? {
         switch reason {
@@ -46,28 +54,44 @@ public struct Consent: Hashable, Sendable, Identifiable {
     }
 
     var purpose: String {
-        "\(model.name) would look for \(Self.list(jobs.map(\.looksFor))), where plain rules miss something."
+        isForWords ? "\(model.name) would say what gets in the way in them, and how else you could put them."
+            : "\(model.name) would look for \(Self.list(jobs.map(\.looksFor))), where plain rules miss something."
     }
 
     /// "Who and where is in the book, and who is what to whom"
     static func list(_ parts: [String]) -> String { parts.count < 2 ? parts.first ?? "" : parts.dropLast().joined(separator: ", ") + ", and " + parts.last! }
 
     var goes: String {
+        if isForWords { return "What you selected, a few sentences around it, and the names in them. Each time only when you ask." }
         let chapters = "The text of \(book.counted(amount.chapters))"
         let start = jobs.contains(.facts) ? "\(chapters), with the names of the people and places in it."
             : jobs.contains(.ties) ? "\(chapters), with the names of the people in it." : "\(chapters)."
         return "\(start) Later only what you change, and only when you say so."
     }
 
+    var stays: String { isForWords ? "The rest of the book, your notes, the title and your name are not sent." : "Your notes, the pinboard, the title and your name are not sent." }
+
+    /// What the yes is for.
+    var holds: String {
+        let holds = isForWords ? "Your yes holds for help with wording in this book, at this service and on this Mac. Before whole chapters are read there, you are asked again."
+            : "Your yes holds for this book and this service, on this Mac."
+        return "\(holds) You can stop at any time, but what was sent can’t be called back."
+    }
+
+    /// Return doesn't press it, so it has to say what it does.
+    var button: String { isForWords ? "Send and ask" : isAgain ? "Go on" : "Send and read" }
+
     var words: String { "About \(Self.about(amount.words)) words" }
 
     /// It is far more than the words are, so it says why. Most of it can go more than once, and instructions go with every question.
     var tokens: String {
+        let paid = service.words?.payment ?? "\(service.name) may charge for them, and for the answers."
+        if isForWords { return "With the app’s instructions, the model reads roughly \(Self.about(amount.tokens)) tokens, or pieces of words. \(paid)" }
         let times = jobs.reduce(0) { $0 + $1.times }, upTo = jobs.contains(.names) ? "up to " : ""
         let each = jobs.map { "\($0.times == 2 ? "twice" : "once") for \($0.shortName)" }
         let often = jobs == [.names] ? "The text goes up to twice, so that no name is missed. " : times < 2 ? ""
             : "The text goes \(upTo)\(["once", "twice", "three times", "four times"][min(times, 4) - 1]), \(each.dropLast().joined(separator: ", ")) and \(each.last!). "
-        return "\(often)With the app’s instructions for each question, the model reads roughly \(Self.about(amount.tokens)) tokens, or pieces of words. \(service.words?.payment ?? "\(service.name) may charge for them, and for the answers.") Reading stops by itself at twice as many words."
+        return "\(often)With the app’s instructions for each question, the model reads roughly \(Self.about(amount.tokens)) tokens, or pieces of words. \(paid) Reading stops by itself at twice as many words."
     }
 
     /// So that nobody takes a guess for a count.
@@ -91,14 +115,14 @@ extension Consent {
     @MainActor public init?(again book: Book, to model: AddedModel, hadYes: Bool, _ left: ReadingAmounts?, _ models: Models) {
         guard let part = left.flatMap({ left in models.amounts(left).first { $0.model.service.address == model.service.address } }) else { return nil }
         self.init(book, to: part.model, for: part.jobs, part.amount, isAgain: hadYes)
-        if !hadYes { reason = models.reason(book, model.service.address) }
+        if !hadYes { reason = models.reason(book, model.service.address, for: part.jobs) }
     }
 
     /// One question of this book exactly as it would go to this service.
     @MainActor public func example(from reader: BookReader) async -> ModelQuestion? {
         let looking = Looking(model)
         // The ones about whole chapters have the most in them. While nobody knows who is there, there are none yet.
-        for job in jobs.reversed() where looking.question == nil { await reader.showNextQuestion(to: looking.reading, for: job) }
+        for job in jobs.compactMap(\.reading).reversed() where looking.question == nil { await reader.showNextQuestion(to: looking.reading, for: job) }
         return looking.question
     }
 }
@@ -109,7 +133,7 @@ extension Models {
     func amounts(_ waiting: ReadingAmounts) -> [(model: AddedModel, jobs: [Job], amount: ReadingAmount)] {
         var all: [(model: AddedModel, jobs: [Job], amount: ReadingAmount)] = []
         for job in Job.allCases {
-            guard let amount = waiting[job], case .added(let id) = choices.doing(job), let model = choices.model(id) else { continue }
+            guard let amount = job.reading.flatMap({ waiting[$0] }), case .added(let id) = choices.doing(job), let model = choices.model(id) else { continue }
             if let index = all.firstIndex(where: { $0.model.service.address == model.service.address }) {
                 let before = all[index].amount
                 all[index].jobs.append(job)
@@ -135,7 +159,7 @@ final class Looking: LanguageModel {
     }
 
     var question: ModelQuestion? { seen.withLock { $0 } }
-    var reading: ReadingModel { ReadingModel(SharedModel(self), for: Set(Job.allCases)) }
+    var reading: ReadingModel { ReadingModel(SharedModel(self), for: Set(ReadingJob.allCases)) }
     func problem(in language: LanguageTag?) -> ModelProblem? { nil }
     func answer(_ question: ModelQuestion) async throws -> String {
         seen.withLock { $0 = question }

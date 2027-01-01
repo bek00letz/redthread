@@ -46,12 +46,12 @@ public struct ConsentPage: View {
                 SheetTitle(title: consent.title, below: consent.purpose)
                 if let why = consent.why { Label(why, systemImage: "info.circle").fixedSize(horizontal: false, vertical: true) }
                 Rows(haveSigns: true) {
-                    point("text.book.closed", "The text goes", consent.goes)
-                    point("house", "The rest stays", "Your notes, the pinboard, the title and your name are not sent.")
+                    point("text.book.closed", consent.isForWords ? "These words go" : "The text goes", consent.goes)
+                    point("house", "The rest stays", consent.stays)
                     point("scalemass", consent.words, consent.tokens, consent.service.pricesPage.map { [("\(consent.service.name)’s prices today", $0)] } ?? [])
                     point("hand.raised", "What \(consent.service.name) says", consent.promise.text, consent.promise.pages)
                 }
-                Text("Your yes holds for this book and this service, on this Mac. You can stop at any time, but what was sent can’t be called back.")
+                Text(consent.holds)
                     .words(.callout).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
                 if let problem {
                     Label(problem.words(consent.service, model: consent.model.name).text, systemImage: "exclamationmark.circle").fixedSize(horizontal: false, vertical: true)
@@ -92,7 +92,7 @@ public struct ConsentPage: View {
     private var whatIsSent: some View {
         Sheet {
             VStack(alignment: .leading, spacing: 16) {
-                SheetTitle(title: "What is sent", below: "The next question, word for word. The others look the same, with other parts of your book.")
+                SheetTitle(title: "What is sent", below: "\(consent.isForWords ? "This" : "The next") question, word for word. The others look the same, with other parts of your book.")
                     VStack(alignment: .leading, spacing: 12) {
                         if let question {
                             Heading("What the app wants to know")

@@ -93,6 +93,9 @@ public struct SelectedWords: Hashable, Sendable {
     /// Running text. A heading has words of its own, and the name above somebody's lines is a name.
     private static let kinds: Set<BlockKind> = [.paragraph, .quote, .epigraph, .letter, .verse, .action, .dialogue, .parenthetical, .stageDirection]
 
+    /// Whether the paragraphs still read as they did when the words were selected.
+    public func isStill(in project: Project) -> Bool { parts.allSatisfy { part in project.sections[section]?.block(part.block)?.plainText == part.was.string } }
+
     /// All that the words and what is around them say. Nothing beyond it may come into a version.
     var given: String { ([before, text, after] + names).joined(separator: "\n") }
 

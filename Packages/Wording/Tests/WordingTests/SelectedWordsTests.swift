@@ -9,7 +9,7 @@ struct SelectedWordsTests {
     func nothingElse() throws {
         let far = "Brannoch had buried the lantern under the chapel, and nobody knew. "
         let book = try Book(String(repeating: far, count: 12), "Ysmay counted the boats. She went down to the quay slowly. The tide was out.", String(repeating: far, count: 12))
-        let words = try book.select("She went down to the quay slowly."), question = WordingAsker(Invented()).question(about: words)
+        let words = try book.select("She went down to the quay slowly."), question = WordingAsker.question(about: words)
         #expect(words.text == "She went down to the quay slowly." && words.before == "Ysmay counted the boats." && words.after == "The tide was out.")
         #expect(words.names == ["Ysmay"])
         #expect(question.text == "Words:\nShe went down to the quay slowly.\n\nBefore them:\nYsmay counted the boats.\n\nAfter them:\nThe tide was out.\n\nNames:\nYsmay")
@@ -49,7 +49,7 @@ struct SelectedWordsTests {
     func signs() throws {
         let words = try Book("She wore [the red coat?] and a hat.\u{2028}It was late.").select("She wore [the red coat?] and a hat.\u{2028}It was late.")
         #expect(words.text == "She wore [1] and a hat. ⏎ It was late.")
-        #expect(!WordingAsker(Invented()).question(about: words).text.contains("red coat"))
+        #expect(!WordingAsker.question(about: words).text.contains("red coat"))
         // The author's own number is no sign.
         #expect(try Book("As he wrote [1], it [when?] rained.").select("As he wrote [1], it [when?] rained.").text == "As he wrote [1], it [2] rained.")
         #expect(try Book("It rained.", "Nobody came.").select("It rained.\nNobody came.").text == "It rained. ¶ Nobody came.")

@@ -1,10 +1,10 @@
 #if DEBUG
 import AppKit
 import InventedText
+import LanguageModels
 import ProjectFile
 import ProjectModel
 import ProjectSession
-import StoryReading
 import WordFiles
 import WordOpening
 import os
@@ -34,7 +34,7 @@ enum Rehearsal {
     static var wantsModels: Bool { value("RehearsalModels") != nil }
 
     /// What helps with reading. Nobody, so that every Mac finds the same.
-    static var model: ReadingModel?
+    static var model: SharedModel?
 
     /// Where printed pages go instead of a printer.
     static var printedPages: URL? { folderName == nil ? nil : Product.folders.root.appending(path: "Printed.pdf") }

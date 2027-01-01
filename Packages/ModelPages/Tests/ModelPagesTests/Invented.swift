@@ -5,8 +5,7 @@ import OffScreen
 import OnlineClient
 import OnlineHelper
 import OnlineModels
-import StoryFacts
-import StoryMemory
+import ProjectModel
 import StoryReading
 import SwiftUI
 import Synchronization
@@ -99,13 +98,13 @@ enum Invented {
     static let waiting = ReadingAmounts([.ties: ReadingAmount(chapters: 41, words: 96_412, questions: 44, tokens: 210_424)], chapters: 41)
 
     /// Stands in for Apple's model. It is never asked.
-    static var apple: ReadingModel {
-        struct Nobody: NameSuggester, PhraseSorter {
-            let fingerprint = "nobody"
-            func suggest(_ request: SuggestionRequest) async throws -> Suggestion { throw ModelProblem.notAsked }
-            func sort(_ question: PhraseQuestion) async throws -> String { throw ModelProblem.notAsked }
+    static var apple: SharedModel {
+        struct Nobody: LanguageModel {
+            let card = ModelCard(name: "nobody", version: "1")
+            func problem(in language: LanguageTag?) -> ModelProblem? { nil }
+            func answer(_ question: ModelQuestion) async throws -> String { throw ModelProblem.notAsked }
         }
-        return ReadingModel(names: Nobody(), phrases: Nobody())
+        return SharedModel(Nobody())
     }
 }
 
@@ -114,9 +113,10 @@ enum Invented {
     let helper = PretendHelper(), keys = PretendKeys(), defaults: UserDefaults, models: Models
     private let suite = "ModelPagesTests-\(UUID().uuidString)"
 
-    init(_ added: AddedModel..., hasApple: Bool = true) {
+    /// - Parameter apple: another one in its place.
+    init(_ added: AddedModel..., hasApple: Bool = true, apple: SharedModel = Invented.apple, offersWording: Bool = false) {
         defaults = UserDefaults(suiteName: suite)!
-        models = Models(helper: helper, keys: keys, apple: hasApple ? Invented.apple : nil, defaults: defaults)
+        models = Models(helper: helper, keys: keys, apple: hasApple ? apple : nil, defaults: defaults, offersWording: offersWording)
         models.change { choices in for model in added { choices.add(model) } }
     }
 

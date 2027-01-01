@@ -59,20 +59,24 @@ public final class OnlineState: Sendable {
         }
     }
 
-    func answered(_ address: ServiceAddress, model: String, book: String) {
+    /// - Parameter book: nil if the author asked themselves. Then it says nothing about what stops the reading of the book.
+    func answered(_ address: ServiceAddress, model: String, book: String?) {
         change { halts in
-            for scope in [Scope.service(address), .model(address, model), .book(address, book)] { halts[scope] = nil }
+            for scope in [Scope.service(address), .model(address, model)] + (book.map { [.book(address, $0)] } ?? []) { halts[scope] = nil }
         }
     }
 
     /// Something went wrong there, and how long nothing more is asked follows from it.
-    public func note(_ problem: OnlineProblem, _ address: ServiceAddress, model: String, book: String) {
+    /// - Parameter book: as in `answered`.
+    public func note(_ problem: OnlineProblem, _ address: ServiceAddress, model: String, book: String?) {
         let scope: Scope
         switch problem {
         // About these words and not about the service, which did answer.
         case .refused, .tooLong, .cutOff, .unreadable: return answered(address, model: model, book: book)
         case .modelGone, .noRoom: scope = .model(address, model)
-        case .noYes, .amountReached: scope = .book(address, book)
+        case .noYes, .amountReached:
+            guard let book else { return }
+            scope = .book(address, book)
         case .noKey, .keyNotRead, .keyOfAnotherBuild, .wrongKey, .notAllowed, .noCredit, .ownLimit, .serviceLimit, .offline, .nobodyThere, .busy, .tooSlow,
              .otherAddress, .notNoted, .noHelper, .failed, .notOpen: scope = .service(address)
         }

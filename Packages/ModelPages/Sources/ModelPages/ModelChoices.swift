@@ -3,14 +3,21 @@ import OnlineModels
 import StoryReading
 
 /// Something a model does for the author. Only what the app really asks a model is here, so nobody chooses for nothing.
-public typealias Job = ReadingJob
+public enum Job: String, CaseIterable, Hashable, Sendable {
+    case names, ties, facts
+    /// Help with words the author selected. Nothing is asked before they ask.
+    case wording
 
-extension Job {
+    /// The same where the reading is. Nil for what the author asks for themselves.
+    public var reading: ReadingJob? { ReadingJob(rawValue: rawValue) }
+    public static let reading = allCases.filter { $0.reading != nil }
+
     public var name: String {
         switch self {
         case .names: "Names"
         case .ties: "Ties between people"
         case .facts: "Facts about people and places"
+        case .wording: "Help with wording"
         }
     }
     /// "Names by Apple’s model, ties and facts by plain rules"
@@ -20,6 +27,7 @@ extension Job {
         case .names: "Who and where, a few paragraphs at a time"
         case .ties: "Who is what to whom, chapter by chapter"
         case .facts: "What the text says about them, chapter by chapter"
+        case .wording: "Words you select, only when you ask"
         }
     }
     /// "It would look for …"
@@ -28,19 +36,21 @@ extension Job {
         case .names: "who and where is in the book"
         case .ties: "who is what to whom"
         case .facts: "what the text says about people and places"
+        case .wording: "what gets in the way in words you select"
         }
     }
     /// How often the same words may go for it. A name that was missed is looked for once more.
     var times: Int { self == .names ? 2 : 1 }
     /// The one on this Mac was measured, and is poor at reading chapters. Each mistake would be a question the author has to answer.
-    var canBeApples: Bool { self == .names }
+    /// With wording nobody is asked anything, and what breaks a rule isn't shown.
+    var canBeApples: Bool { self == .names || self == .wording }
 }
 
 /// A model the author added.
 public struct AddedModel: Codable, Hashable, Identifiable, Sendable {
     public var service: Service
     public var card: OnlineCard
-    /// What the try-out showed: it can say what is in a page, and copies its words. Without that it only does names.
+    /// What the try-out showed: it can say what is in a page, and copies its words. Without that it isn't asked about those.
     public var isGoodForChapters: Bool
 
     public init(_ card: OnlineCard, at service: Service, isGoodForChapters: Bool = true) { (self.card, self.service, self.isGoodForChapters) = (card, service, isGoodForChapters) }
@@ -48,13 +58,15 @@ public struct AddedModel: Codable, Hashable, Identifiable, Sendable {
     /// Ties were the first thing that was asked about whole chapters, and files on people's Macs say it that way.
     private enum CodingKeys: String, CodingKey { case service, card, isGoodForChapters = "isGoodForTies" }
 
-    func isGood(for job: Job) -> Bool { job == .names || isGoodForChapters }
+    func isGood(for job: Job) -> Bool { job == .names || job == .wording || isGoodForChapters }
 
     public var id: String { "\(service.address)#\(card.id)" }
     public var name: String { card.title }
 
     /// Nothing leaves this Mac when it reads, so it reads by itself, as Apple's does, and needs no yes.
     public var isOnThisMac: Bool { service.program != nil && card.place == .thisMac }
+    /// One on this Mac may have to be loaded first, and is slower.
+    var extraTime: Duration { service.program != nil && card.mayBeHere ? .seconds(120) : .zero }
     /// "On this Mac, Ollama"
     var whereabouts: String {
         let place = switch service.program == nil ? .online : card.place {
@@ -80,30 +92,32 @@ public struct ModelChoices: Codable, Hashable, Sendable {
     /// Used wherever nothing else is chosen.
     public var everything = ModelChoice.apple
     /// Only the jobs that have a choice of their own.
-    public private(set) var jobs: [Job: ModelChoice] = [:]
+    private var jobs: [ReadingJob: ModelChoice] = [:]
+    /// Apart from the others, because a build that doesn't know it couldn't read any of them.
+    private var wording: ModelChoice?
 
     public init() {}
 
     /// What the author chose for a job, or nil for the same as everything else.
-    public func own(_ job: Job) -> ModelChoice? { jobs[job] }
+    public func own(_ job: Job) -> ModelChoice? { if let reading = job.reading { jobs[reading] } else { wording } }
 
-    public mutating func choose(_ choice: ModelChoice?, for job: Job) { jobs[job] = choice }
+    public mutating func choose(_ choice: ModelChoice?, for job: Job) { if let reading = job.reading { jobs[reading] = choice } else { wording = choice } }
 
     public func model(_ id: AddedModel.ID) -> AddedModel? { added.first { $0.id == id } }
 
     /// Who really does a job.
     public func doing(_ job: Job) -> ModelChoice {
-        switch jobs[job] ?? everything {
+        switch own(job) ?? everything {
         case .apple: job.canBeApples ? .apple : .nobody
         case .nobody: .nobody
         case .added(let id):
             // Chosen for everything, it does what it was found good for. Chosen for this job, it does it.
-            model(id).map { !$0.isGood(for: job) && jobs[job] == nil ? .nobody : .added(id) } ?? .nobody
+            model(id).map { !$0.isGood(for: job) && own(job) == nil ? .nobody : .added(id) } ?? .nobody
         }
     }
 
-    /// Every model that does something, once.
-    public var working: [AddedModel] { added.filter { model in Job.allCases.contains { doing($0) == .added(model.id) } } }
+    /// Every model that reads something, once.
+    public var reading: [AddedModel] { added.filter { model in Job.reading.contains { doing($0) == .added(model.id) } } }
 
     /// The first one does everything from now on, because that is what somebody adds it for. Another one only stands ready.
     public mutating func add(_ model: AddedModel) {
@@ -122,6 +136,7 @@ public struct ModelChoices: Codable, Hashable, Sendable {
         added.removeAll { $0.id == id }
         if everything == .added(id) { everything = .apple }
         jobs = jobs.filter { $0.value != .added(id) }
+        if wording == .added(id) { wording = nil }
     }
 
     /// "Claude Sonnet 5.6"
@@ -146,7 +161,7 @@ public struct ModelChoices: Codable, Hashable, Sendable {
         }
         // Jobs that one of them does stand together.
         var all: [(who: ModelChoice, jobs: [String])] = []
-        for job in Job.allCases {
+        for job in Job.reading {
             let who = doing(job)
             if let index = all.firstIndex(where: { $0.who == who }) { all[index].jobs.append(job.shortName) } else { all.append((who, [job.shortName])) }
         }
