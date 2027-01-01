@@ -23,12 +23,19 @@ nonisolated final class RehearsedService: OnlineHelping {
 
     func send(_ request: OnlineRequest) async throws(CancellationError) -> OnlineReply {
         switch request {
-        case .models(let service, let key):
+        // A program on this Mac, with one model that runs here and one that doesn't.
+        case .models(let service, nil):
+            guard service.program != nil else { return .problem(.noKey) }
+            return .models([
+                OnlineCard(id: "wick:8b", holds: 8_192, place: .thisMac, bytes: 5_200_000_000), OnlineCard(id: "wick:400b-cloud", holds: 200_000, place: .online),
+            ])
+        case .models(let service, let key?):
             guard key.address == service.address, key.secret != Self.wrongKey else { return .problem(.wrongKey) }
             return .models([OnlineCard(id: "lamp-2", name: "Lamp 2", holds: 200_000), OnlineCard(id: "lamp-1", name: "Lamp 1", holds: 200_000)])
         case .tryOut:
             return .answer("Corin | brother | Wenna Tarrow | Her brother Corin\nIsolde Pask | wife | Corin | She had married Corin", Used(read: 300, written: 40))
         case .ask(let question, let service, _, let model, let errand):
+            if service.program != nil, model.place == .thisMac { return .answer("none", Used(read: 100, written: 1)) }
             return notes.withLock { notes in
                 guard notes.yeses.contains(where: { $0.book == errand.book && $0.address == service.address }) else { return .problem(.noYes) }
                 var line = Sent(errand, to: service, model: model.id, at: Date())

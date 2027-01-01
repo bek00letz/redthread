@@ -68,6 +68,43 @@ struct Pictures {
         try keep("2-key-works-larger-text", scale: 26 / 17) { AddModelPage(works) }
     }
 
+    @Test func aProgramOnThisMac() async throws {
+        let bench = Bench()
+        func models(isThere: Bool = true) -> Models {
+            Models(helper: bench.helper, keys: bench.keys, apple: Invented.apple, programs: Programs(memory: 16 << 30, isThere: { _ in isThere }, open: { _ in true }), defaults: bench.defaults)
+        }
+        let list = [("lamp:8b", 5_200_000_000, ""), ("lamp:14b", 9_300_000_000, ""), ("huge:30b", 19_000_000_000, ""), ("lamp:400b-cloud", 384, #","remote_host":"https://ollama.com:443""#)]
+            .map { #"{"name":"\#($0)","size":\#($1)\#($2)}"# }.joined(separator: ",")
+        bench.helper.answer { request in
+            (200, request.httpMethod == "GET" ? "{\"models\":[\(list)]}" : #"{"message":{"content":"\#(Invented.good)"},"done":true,"done_reason":"stop"}"#)
+        }
+        func looked(_ models: Models) async throws -> Adding {
+            let adding = Adding(models) {}, looking = Task { await adding.lookAround() }
+            try await wait { adding.programs.allSatisfy { $0.standing != .looking } }
+            looking.cancel()
+            return adding
+        }
+        let open = try await looked(models())
+        try keep("1-add-a-model-programs") { AddModelPage(open) }
+        try keep("1-add-a-model-programs-largest-text", scale: 37 / 17) { AddModelPage(open) }
+        for service in Service.onThisMac {
+            let adding = try await looked(models())
+            adding.press(service)
+            try keep("2-\(service.name)") { AddModelPage(adding) }
+            guard adding.found.count > 2 else { continue }
+            adding.choose(adding.found[2].id)
+            try keep("2-\(service.name)-too-big") { AddModelPage(adding) }
+        }
+        bench.helper.answer { _ in throw URLError(.cannotConnectToHost) }
+        let closed = try await looked(models()), missing = try await looked(models(isThere: false))
+        try keep("1-add-a-model-programs-closed") { AddModelPage(closed) }
+        try keep("1-add-a-model-programs-missing") { AddModelPage(missing) }
+        let model = AddedModel(OnlineCard(id: "lamp:8b", place: .thisMac), at: Service.onThisMac[0]), reading = Bench(model).models
+        reading.state.note(.notOpen, model.service.address, model: model.card.id, book: "book-1")
+        try keep("5-not-open", width: 300, isPanel: true) { ModelStrip(ModelStrip.Content(reading, Invented.book, nil), Invented.book, reading) { _ in }.padding(20) }
+        try keep("4-settings-on-this-mac") { ModelsSettings(reading) }
+    }
+
     @Test func theQuestion() throws {
         let models = Bench(Invented.sonnet).models, consent = Consent(Invented.book, to: Invented.sonnet, for: [.ties], Invented.waiting[.ties]!)
         func page(_ consent: Consent, showing question: ModelQuestion? = nil, problem: OnlineProblem? = nil) -> ConsentPage {

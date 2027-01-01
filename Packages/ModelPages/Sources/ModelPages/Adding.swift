@@ -29,6 +29,10 @@ public final class Adding {
     }
 
     let services = Service.known
+    /// Programs on this Mac, each with how it stands. Empty where nobody is to look for them.
+    private(set) var programs: [(service: Service, standing: Standing)] = []
+    /// When the author opened one from here.
+    @ObservationIgnored private var opened: [ServiceAddress: ContinuousClock.Instant] = [:]
     private(set) var stage: Stage
     private(set) var service: Service?
     /// The author types the address of a service the app doesn't know.
@@ -62,6 +66,7 @@ public final class Adding {
 
     public init(_ models: Models, onDone: @escaping () -> Void) {
         (self.models, self.onDone, stage, isReplacing) = (models, onDone, .services, false)
+        programs = models.programs == nil ? [] : Service.onThisMac.map { ($0, .looking) }
     }
 
     /// For a key that stopped working, or that the author wants to change.
@@ -72,6 +77,71 @@ public final class Adding {
 
     /// Nil where this Mac has none.
     var appleUse: String? { models.hasApple ? models.choices.doing(.names) == .apple ? "In use" : "Ready" : nil }
+
+    // MARK: Programs on this Mac
+
+    /// Looks as long as the list of services is on the screen, so a program that is opened meanwhile appears by itself. It only
+    /// asks which models there are. None is loaded and nothing is downloaded.
+    func lookAround(every pause: Duration = .seconds(3)) async {
+        while !Task.isCancelled, stage == .services, !programs.isEmpty {
+            for service in programs.map(\.service) {
+                let reply = try? await models.helper.send(.models(service, nil))
+                if Task.isCancelled { return }
+                stand(service, standing(service, reply))
+            }
+            try? await Task.sleep(for: pause)
+        }
+    }
+
+    private func standing(_ service: Service, _ reply: OnlineReply?) -> Standing {
+        switch reply {
+        case .models(let cards): return cards.isEmpty ? .empty : .models(cards)
+        case .problem(.notOpen):
+            // It may take a while, and may never come.
+            if let time = opened[service.address], time.duration(to: .now) < .seconds(30) { return .opening }
+            return service.program.map { models.programs?.isThere($0) == true } == true ? .closed : .missing
+        case .problem(let problem): return .problem(problem)
+        default: return .problem(.failed)
+        }
+    }
+
+    private func stand(_ service: Service, _ standing: Standing) {
+        guard let index = programs.firstIndex(where: { $0.service.address == service.address }), programs[index].standing != standing else { return }
+        programs[index].standing = standing
+    }
+
+    /// Its models if there are any, or the program itself.
+    func press(_ service: Service) {
+        switch programs.first(where: { $0.service.address == service.address })?.standing {
+        case .models(let cards):
+            clear()
+            (self.service, isOther, stage, keyStart) = (service, false, .details, nil)
+            found = OnlineCard.sorted(cards, memory: memory)
+            // Only chosen. It is loaded when the author says "Check".
+            chosen = found.first
+        case .closed, .empty:
+            guard let program = service.program else { return }
+            opened[service.address] = .now
+            if programs.first(where: { $0.service.address == service.address })?.standing == .closed { stand(service, .opening) }
+            Task { if await models.programs?.open(program) != true { opened[service.address] = nil } }
+        case .looking, .opening, .missing, .problem, nil: break
+        }
+    }
+
+    var memory: Int { models.programs?.memory ?? 0 }
+    /// The chosen one is a program on this Mac, which has no key.
+    var isProgram: Bool { service?.program != nil }
+
+    /// It was closed when the model was to be tried.
+    func openAndTry() {
+        guard let service else { return }
+        working?.cancel()
+        check = .trying
+        working = Task {
+            await models.open(service)
+            if !Task.isCancelled { again() }
+        }
+    }
 
     // MARK: What the author does
 
@@ -120,13 +190,14 @@ public final class Adding {
     func choose(_ id: String) {
         guard let card = found.first(where: { $0.id == id }), card != chosen else { return }
         chosen = card
-        again()
+        // Only looking through the list would load one after another.
+        if isProgram { working?.cancel(); check = .nothingYet } else { again() }
     }
 
     /// Everything is there to be looked at. An address the author is still typing is somebody else's, and gets no key.
     var canCheck: Bool {
         switch check {
-        case .nothingYet, .problem, .notKept: usesKeptKey || typedKey != nil
+        case .nothingYet, .problem, .notKept: isProgram ? chosen != nil : usesKeptKey || typedKey != nil
         case .looking, .trying, .works, .keyOf: false
         }
     }
@@ -142,6 +213,11 @@ public final class Adding {
     func again() {
         guard let service = currentService, usesKeptKey || keyOwner == nil else { return }
         working?.cancel()
+        if isProgram {
+            guard let chosen else { return }
+            working = Task { await tryOut(chosen, service, nil) }
+            return
+        }
         check = .looking
         working = Task {
             let kept = usesKeptKey ? try? await models.keys.key(for: service.address) : typedKey
@@ -154,7 +230,7 @@ public final class Adding {
     func add() {
         guard canAdd, let service = currentService, let chosen, case .works(let result) = check else { return }
         isAdding = true
-        let new = usesKeptKey ? nil : typedKey
+        let new = usesKeptKey || isProgram ? nil : typedKey
         working = Task {
             if let new {
                 let before = try? await models.keys.key(for: new.address)
@@ -226,7 +302,7 @@ public final class Adding {
         }
     }
 
-    private func tryOut(_ card: OnlineCard, _ service: Service, _ key: ServiceKey) async {
+    private func tryOut(_ card: OnlineCard, _ service: Service, _ key: ServiceKey?) async {
         check = .trying
         let clock = ContinuousClock.now
         guard let reply = try? await models.helper.send(.tryOut(service, key, model: card)), !Task.isCancelled else { return }
@@ -245,6 +321,7 @@ public final class Adding {
         switch check {
         case .nothingYet: return nil
         case .looking: return ("Looking which models there are…", "Only the key goes to \(service).")
+        case .trying where chosen?.place == .thisMac: return ("Trying it…", "On a page we made up. \(service) loads the model first, so this can take a minute.")
         case .trying: return ("Trying it…", "On a page we made up. Nothing of yours is sent.")
         case .works(let result): return (result.isGoodForChapters ? "It works" : "It works, but only for names", result.words)
         case .keyOf(let owner): return ("This is a key for \(owner.name)", "You can tell by how it begins. It only works there, so it wasn’t sent.")
@@ -257,6 +334,10 @@ public final class Adding {
             case .busy: "\(service.name) is busy just now. Try again in a moment."
             case .tooSlow: "\(service.name) is taking too long. Try again, or pick another model."
             case .noHelper, .failed: "\(service.name) can’t be reached. Try again in a moment."
+            case .notOpen: "\(service.name) isn’t open, and it has the model."
+            case .noRoom: "This Mac has too little memory free for \(chosen?.title ?? "it"). Close other apps and try again, or pick a smaller model."
+            // These are about keys and sites. A program on this Mac has words of its own for them.
+            case .modelGone where service.program != nil, .noCredit where service.program != nil: problem.words(service, model: chosen?.title ?? "It").text
             case .modelGone where chosen == nil: "\(service.name) offers no model with this key."
             case .modelGone: "\(chosen?.title ?? "It") is no longer offered. Pick another one."
             case .noCredit: "The key is right, but there is no credit left at \(service.name). Add some on their site, then try again."

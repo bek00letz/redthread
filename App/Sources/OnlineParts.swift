@@ -1,3 +1,4 @@
+import AppKit
 import AppleReading
 import Foundation
 import KeychainKeys
@@ -12,8 +13,17 @@ enum OnlineParts {
         #if DEBUG
         if Rehearsal.folderName != nil { return rehearsed }
         #endif
-        return Models(helper: HelperConnection(to: Product.onlineHelper), keys: KeychainKeys(owner: Bundle.main.bundleIdentifier ?? Product.onlineHelper), apple: .apple)
+        return Models(helper: HelperConnection(to: Product.onlineHelper), keys: KeychainKeys(owner: Bundle.main.bundleIdentifier ?? Product.onlineHelper), apple: .apple, programs: programs)
     }()
+
+    /// Others on this Mac that have models. One is only opened when the author presses a button that says so.
+    private static let programs = Programs(
+        isThere: { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.identifier) != nil },
+        open: { program in
+            guard let place = NSWorkspace.shared.urlForApplication(withBundleIdentifier: program.identifier) else { return false }
+            return (try? await NSWorkspace.shared.openApplication(at: place, configuration: NSWorkspace.OpenConfiguration())) != nil
+        }
+    )
 
     #if DEBUG
     /// A rehearsal has no helper, no keys and no choices from another time, so it finds the same on every Mac.
@@ -22,7 +32,10 @@ enum OnlineParts {
         defaults?.removePersistentDomain(forName: name)
         if Rehearsal.wantsModels {
             Rehearsal.note(RehearsedService.mark)
-            return Models(helper: RehearsedService(), keys: RehearsedKeys(), apple: Rehearsal.model, defaults: defaults ?? .standard)
+            return Models(
+                helper: RehearsedService(), keys: RehearsedKeys(), apple: Rehearsal.model,
+                programs: Programs(memory: 16 << 30, start: .zero, isThere: { _ in true }, open: { _ in true }), defaults: defaults ?? .standard
+            )
         }
         return Models(helper: NoHelper(), keys: NoKeys(), apple: Rehearsal.model, defaults: defaults ?? .standard)
     }

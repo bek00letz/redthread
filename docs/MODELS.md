@@ -51,7 +51,7 @@ Nothing is asked at first launch. Without a model everything works as today.
 | | What the author does | What the app does |
 | --- | --- | --- |
 | Apple's | Nothing | Uses it if it is there. If not, says why in People and places, as today |
-| Ollama, LM Studio | Opens that app, picks a model | Looks on this Mac when "Add a model" is open, lists the models, tries one |
+| Ollama, LM Studio | Opens that app, picks a model, presses Check | Looks on this Mac while "Add a model" is open, lists the models and says which fit |
 | Online | Pastes a key, picks a model | Asks the service for its list of models, tries one |
 | Another service | Gives its address, a key, a name | The same |
 
@@ -244,7 +244,7 @@ public protocol LanguageModel: Sendable {
 | Models | Names are written into the code | Asked from the service |
 | Upkeep | About 260 useful lines, in code we keep unchanged | About the same, ours |
 
-**Where the network is.** The app can't go online at all today. It should stay so. A small helper inside the app gets the permission, and nothing else: no files, only one question with its key. Then "nothing leaves without a yes" is checked in one place. Even a model on this Mac needs that permission.
+**Where the network is.** The app can't go online at all today. It should stay so. A small helper inside the app gets the permission, and nothing else: no files, only one question with its key. Then "nothing leaves without a yes" is checked in one place. Even a model on this Mac needs that permission, and [only our code](#7-what-could-go-wrong) holds it to this Mac there.
 
 **The helper** is built. Its inside is `OnlineHelper` in `Packages/OnlineModels`, and `App/OnlineHelper` makes a program of it. The check of the built app fails if the app itself gets the network, or the helper anything more than that.
 
@@ -304,19 +304,24 @@ public protocol LanguageModel: Sendable {
 | Two jobs at once | One line per model. The same passage is never asked twice |
 | 16 GB of memory | See below |
 | Endless paid questions through a mistake | A stop at twice the amount shown. Then it asks |
-| A link to a bad address in "Another service" | Only secure addresses, except on this Mac. So another computer at home without one doesn't work at first. The key goes only to the address it was entered for |
+| A link to a bad address in "Another service" | Only secure addresses. So another computer at home without one doesn't work at first. The key goes only to the address it was entered for |
 | Another program answers in place of Ollama | Can't be ruled out. It would have to run on this Mac already |
 
 **A model on a Mac with 16 GB.** A model of 8 billion parts takes about 5 GB and fits. One of 14 takes 9 and is tight. One of 30 takes 19 and doesn't. LM Studio says that those under 7 often can't keep to a form. So 8 is the size to try. The app warns before a model that is too big, asks one question at a time, and lets the model go when reading is done. It waits when memory is short. Ollama cuts to about 4,000 tokens on such a Mac unless told otherwise, so the app sets it, and checks how much was really read.
 
-**Ollama and LM Studio, looked up on 1 January 2027 and not built yet.** Neither was asked anything.
+**Programs on this Mac** are entries in `Service.onThisMac`. Ollama is built. Everything about it was looked up on 1 January 2027, and no real one was ever asked.
 
-- **The right.** macOS has one right for going out (`network.client`), and a connection to this Mac needs it too. It can't be held to this Mac by macOS, only by our code. The helper has it already, so nothing changes: the app itself still has none. An unencrypted connection is allowed to 127.0.0.1 and nowhere else (tried on macOS 27.2 at an empty port). The Mac's proxy has to be left out of it, or a question could leave through that.
-- **[Ollama](https://docs.ollama.com/api/tags)** answers at 127.0.0.1:11434 under `/api/tags` and `/api/chat`. A model that runs on its servers has `remote_host` in the list. The helper looks there right before each question, and only a model without it needs no yes and isn't in "What was sent". `num_ctx` has to be the same each time, or it loads the model again. `truncate: false` should make a text that is too long an error instead of cutting it. `think: false` goes only to models that list "thinking". Its errors are `{"error": "…"}`, a sentence and no code.
-- **[LM Studio](https://lmstudio.ai/docs/developer/rest/list)** answers at 127.0.0.1:1234 under `/api/v1/models` and `/api/v1/chat`, with `store: false`. Nothing in its list or answer says [which computer](https://lmstudio.ai/docs/developer/core/lmlink) reads. So it always asks for a yes, like a service online.
-- **Nothing starts by itself.** "Add a model" looks for the two only while it is open. A list loads no model. One is loaded when the author picks it and presses Check.
-- **Reading** goes as with Apple's model, by itself and stopped by each key press. The first answer gets a minute more, because the model is loaded first.
-- **What fits:** the file's size and some room for the text, against the Mac's memory. Up to half of it is fine, up to seven tenths makes the Mac slow, more is too big. On 16 GB that is the 5, 9 and 19 GB above.
+- **The right, as it is.** macOS has one right for all connections (`network.client`), and one to this Mac needs it too. The helper has it already. The app itself still has none. **macOS can't hold the helper to this Mac. Our code does:** what is made for this Mac (`Way.isForThisMac`) goes only to `127.0.0.1`. A name is refused, "localhost" too, because it is looked up first and can lead somewhere else. So is every other address. Nothing is sent on to another one, and no proxy set up on the Mac gets it. The helper looks at the address before every connection, and the transport looks again. Tests pin each of these (`ThisMacTests`, `TransportTests`).
+- **What can't be known:** whether a program that answers here passes the words on. Ollama says so itself for its online models. Another program in Ollama's place could lie.
+- **Ollama** answers at 127.0.0.1:11434 under [`/api/tags`](https://docs.ollama.com/api/tags) and [`/api/chat`](https://docs.ollama.com/api/chat). An address somebody changed isn't found.
+- **Its online models ask for a yes,** like a service. They have `remote_host` or `remote_model` in the list, or "cloud" at the end of the name. Where a model runs is asked of Ollama right before every question, and the app's word isn't taken for it. One that runs here needs no yes, and "What was sent" has nothing of it, because nothing was.
+- **Nothing starts by itself.** "Add a model" looks every three seconds while it is open, so a program that is opened meanwhile appears. A list loads no model. One is loaded when the author picked it and presses Check. Nothing is ever downloaded, and a program is opened only by a button that says so.
+- **Reading** goes as with Apple's model, by itself, and it stops when the author writes. Each answer gets two minutes more, because the model may have to be loaded and is slower. If Ollama isn't open, the strip says so, with "Open Ollama", and reading goes on by itself once it is.
+- **How much text fits** is set by the app: 8,192 tokens with less than 24 GB of memory, else 16,384. It is the same each time, or Ollama loads the model again. A text that is too long is an error there and isn't cut. Models that think are told not to.
+- **What fits the Mac:** the size of the file and a gigabyte for 8,000 tokens of text, against the memory. Up to half of it is fine, up to seven tenths makes the Mac slow, more is too big. On 16 GB that is the 5, 9 and 19 GB above. The app says so in the list and below it, picks the largest that fits well, and forbids nothing. It is worked out from sizes, not measured.
+- **A build from before this** can't read an address on this Mac. Whoever goes back to one has to add their models again. Keys stay in the keychain.
+
+**LM Studio, not built yet.** It answers at 127.0.0.1:1234 under [`/api/v1/models`](https://lmstudio.ai/docs/developer/rest/list) and `/api/v1/chat`, with `store: false`. Nothing in its list or answer says [which computer](https://lmstudio.ai/docs/developer/core/lmlink) reads. So it always asks for a yes, like a service online.
 
 ## 8. Order, and what is costly to change
 

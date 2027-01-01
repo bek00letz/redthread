@@ -21,6 +21,7 @@ public final class Models {
     @ObservationIgnored let keys: any KeyStore
     @ObservationIgnored public let state: OnlineState
     @ObservationIgnored private let apple: ReadingModel?
+    @ObservationIgnored let programs: Programs?
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var lines: [AddedModel.ID: ModelLine] = [:]
     @ObservationIgnored private var observers: [(owner: () -> AnyObject?, tell: (Change) -> Void)] = []
@@ -36,9 +37,12 @@ public final class Models {
 
     private enum Key { static let choices = "Models", books = "ModelsBooks" }
 
-    /// - Parameter apple: the model on this Mac.
-    public init(helper: any OnlineHelping, keys: any KeyStore, apple: ReadingModel?, defaults: UserDefaults = .standard, state: OnlineState = OnlineState()) {
-        (self.helper, self.keys, self.apple, self.defaults, self.state) = (helper, keys, apple, defaults, state)
+    /// - Parameter apple: the model that comes with macOS.
+    /// - Parameter programs: others on this Mac. Nil if nobody is to look for them.
+    public init(
+        helper: any OnlineHelping, keys: any KeyStore, apple: ReadingModel?, programs: Programs? = nil, defaults: UserDefaults = .standard, state: OnlineState = OnlineState()
+    ) {
+        (self.helper, self.keys, self.apple, self.programs, self.defaults, self.state) = (helper, keys, apple, programs, defaults, state)
         choices = defaults.data(forKey: Key.choices).flatMap { try? JSONDecoder().decode(ModelChoices.self, from: $0) } ?? ModelChoices()
         books = defaults.data(forKey: Key.books).flatMap { try? JSONDecoder().decode([Book.ID: KnownBook].self, from: $0) } ?? [:]
         state.observe { [weak self] in Task { @MainActor in self?.tell(.trouble) } }
@@ -83,7 +87,8 @@ public final class Models {
         let address = model.service.address
         guard !choices.added.contains(where: { $0.service.address == address }) else { return [] }
         var left: Leftovers = []
-        do { try await keys.forget(address) } catch { left.insert(.key) }
+        // A program on this Mac has none, and the keychain is left alone.
+        if model.service.program == nil { do { try await keys.forget(address) } catch { left.insert(.key) } }
         if await !takeBack(nil, address) { left.insert(.yeses) }
         return left
     }
@@ -102,6 +107,13 @@ public final class Models {
     public func goOn(_ address: ServiceAddress) {
         state.goOn(address)
         tell(.access)
+    }
+
+    /// The author wants the program open that has their model. It is asked again once it had time to start.
+    public func open(_ service: Service) async {
+        // One that isn't an app, such as Ollama from the command line, the author opens themselves. Then it is asked at once.
+        if let programs, let program = service.program, await programs.open(program) { try? await Task.sleep(for: programs.start) }
+        goOn(service.address)
     }
 
     // MARK: Books
@@ -158,7 +170,7 @@ public final class Models {
             let model = OnlineModel(added.card, at: added.service, for: job.rawValue, of: book, helper: helper, keys: keys, state: state)
             let line = lines[id] ?? ModelLine()
             lines[id] = line
-            return ReadingModel(SharedModel(model, line: line), for: [job], waitsForAuthor: true)
+            return ReadingModel(SharedModel(model, line: line), for: [job], waitsForAuthor: !added.isOnThisMac, extraTime: added.isOnThisMac ? .seconds(120) : .zero)
         }
     }
 

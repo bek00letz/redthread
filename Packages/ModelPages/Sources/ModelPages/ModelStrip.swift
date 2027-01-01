@@ -49,6 +49,8 @@ public struct ModelStrip: View {
         case askAgain(AddedModel, hadYes: Bool)
         case anotherKey(AddedModel)
         case goOn(AddedModel)
+        /// The program on this Mac that has the model.
+        case open(AddedModel)
         case settings
     }
 
@@ -96,7 +98,8 @@ public struct ModelStrip: View {
         case .goOn: Button("Go on") { onPress(.goOn(model)) }.buttonStyle(QuietButtonStyle())
         case .askForYes: Button("Ask me again…") { onPress(.askAgain(model, hadYes: trouble.hasYes)) }.buttonStyle(QuietButtonStyle())
         // "Change" stands right above, and does it. The passages are listed below the people.
-        case .anotherModel, .showPassages, .openProgram: EmptyView()
+        case .anotherModel, .showPassages: EmptyView()
+        case .openProgram: Button("Open \(model.service.name)") { onPress(.open(model)) }.buttonStyle(QuietButtonStyle())
         }
     }
 
@@ -109,7 +112,7 @@ public struct ModelStrip: View {
                     choice("Same as everything else", models.choices.name(models.choices.everything), nil)
                     if job.canBeApples, models.hasApple { choice("Apple’s model", "On this Mac", .apple) }
                     ForEach(models.choices.added) { model in
-                        choice(model.name, !model.isGood(for: job) ? "Online, not good enough for this" : "Online, \(model.service.name)", .added(model.id))
+                        choice(model.name, !model.isGood(for: job) ? "\(model.whereabouts), not good enough for this" : model.whereabouts, .added(model.id))
                     }
                     choice("No model", "Only plain rules", .nobody)
                 }

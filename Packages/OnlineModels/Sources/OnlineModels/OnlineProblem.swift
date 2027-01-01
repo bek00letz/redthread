@@ -80,8 +80,8 @@ public enum OnlineProblem: Error, Codable, Hashable, Sendable {
         if let program = service.program {
             switch self {
             case .wrongKey, .notAllowed: return (program.notAllowed, [.goOn, .anotherModel])
-            case .noCredit: return ("\(model) runs online, and your plan at \(name) doesn’t cover it just now. Choose Go on when it does.", open(service.pricesPage) + [.goOn, .anotherModel])
-            case .nobodyThere: return ("Something else answers where \(name) should. Quit \(name) and open it again, then choose Go on.", [.goOn, .anotherModel])
+            case .noCredit: return ("\(model) runs online, and your plan at \(name) doesn’t cover it just now.", open(service.pricesPage) + [.goOn, .anotherModel])
+            case .nobodyThere: return ("Something else answers where \(name) should. Quit \(name) and open it again.", [.goOn, .anotherModel])
             case .otherAddress: return ("\(name) wants to send this on to another address. Nothing goes there.", [.goOn, .anotherModel])
             case .modelGone: return ("\(model) isn’t in \(name) any more as you added it. Pick another, or add it again.", [.anotherModel])
             default: break

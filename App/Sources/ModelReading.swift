@@ -70,6 +70,7 @@ final class ModelReading {
         switch press {
         case .read(let outcome): go(on: outcome)
         case .goOn(let model): models.goOn(model.service.address)
+        case .open(let model): Task { await models.open(model.service) }
         case .settings: AppDelegate.shared?.showModels()
         case .anotherKey(let model):
             show { [models] close in AddModelPage(Adding(models, newKeyFor: model, onDone: close)) }

@@ -161,7 +161,7 @@ public struct Service: Hashable, Sendable {
             Program(
                 identifier: "com.electron.ollama", page: URL(string: "https://ollama.com/download/mac")!,
                 empty: "It has no model yet. Download one there, and it appears here.",
-                notAllowed: "Ollama wants you to sign in for its online models, or they are turned off there. Change that in Ollama, then choose Go on."
+                notAllowed: "Ollama wants you to sign in for its online models, or they are turned off there. Change that in Ollama."
             ),
             prices: "https://ollama.com/pricing", privacy: "https://ollama.com/privacy",
             words: Words(
