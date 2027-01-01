@@ -239,4 +239,23 @@ struct JoiningTests {
         let other = try #require(reading.sameAs(mika.id) { _ in "" }.first { $0.name == "Микан" })
         #expect(mika.taking(other) == "Will also be called Микан")
     }
+
+    /// Another name for somebody isn't another one for the nickname, and the list says so before anything changes.
+    @Test func renamingOneNameLeavesTheOtherAndSaysSo() async throws {
+        let reader = try await open(), session = reader.session
+        try await join("Микан", onto: "Mika", reader)
+        func list(_ draft: RenameDraft) -> RenameList { RenameList(draft, after: nil, in: reader.reading!, project: session.project) { _ in "Chapter" } }
+        var draft = RenameDraft(try id("Mika", reader))
+        draft.name = "Mara"
+        draft.everyone["Mika"] = true
+        for row in list(draft).rows { if case .place(let place) = row, place.canChange { draft.answers[place.id] = .change } }
+        let list = list(draft)
+        #expect(list.rows.contains(.note("“Микан” stays as it is in 2 places.")), "\(list.rows)")
+        #expect(list.forms.first { $0.old == "Микан" }?.new.isEmpty == true, "There is a field for it")
+        try await session.rename(list, undoName: "Rename", keeping: "Before")
+        try await wait { reader.isCurrent && reader.isAtRest }
+        let words = session.project.outline.all.compactMap { session.project.sections[$0] }.flatMap(\.blocks).map(\.plainText).joined(separator: "\n")
+        #expect(!words.contains("Mika") && words.contains("They heard Микан sing. Микан’s brother"))
+        #expect(names(reader).contains(["Mara", "Микан"]), "They are still one: \(names(reader))")
+    }
 }

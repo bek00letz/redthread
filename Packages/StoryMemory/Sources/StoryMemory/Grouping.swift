@@ -73,6 +73,7 @@ struct Grouping {
         groupPlaces(present.filter { kinds[$0] == .known(.place) })
         groupUnknown(present.filter { kinds[$0] == .unknown })
         askAboutClaims()
+        askAboutShortNames()
         joinWhatTheAuthorJoined()
     }
 
@@ -487,6 +488,26 @@ struct Grouping {
                   !asks.contains(where: { ($0.group == one && $0.options.contains(two)) || ($0.group == two && $0.options.contains(one)) }),
                   groups[one].links.allSatisfy({ allows($0.form, two) && !areTwo($0.form, two) }) else { continue }
             ask(one, [two], [.modelSuggests])
+        }
+    }
+
+    /// "Niki" and "Николай": a short name in one alphabet that begins like a name in another. Never more than a question, and
+    /// only where somebody goes by a single word.
+    private mutating func askAboutShortNames() {
+        /// The first words somebody goes by, and whether one of them stands alone.
+        let names = groups.map { group -> (words: Set<String>, isShort: Bool) in
+            let all = group.links.map { compared($0.form) }.filter { !$0.isEmpty }
+            return (Set(all.map { $0[0] }), all.contains { $0.count == 1 })
+        }
+        let people = groups.indices.filter { groups[$0].isNamed && groups[$0].kind != .known(.place) }
+        for one in people {
+            let options = people.filter { two in
+                two < one && (groups[one].kind == .known(.person) || groups[two].kind == .known(.person)) && (names[one].isShort || names[two].isShort)
+                    && names[one].words.contains { word in names[two].words.contains { LanguageRules.beginAlike(word, $0) } }
+                    && !asks.contains { ($0.group == one && $0.options.contains(two)) || ($0.group == two && $0.options.contains(one)) }
+                    && groups[one].links.allSatisfy { allows($0.form, two) && !areTwo($0.form, two) }
+            }
+            ask(one, options, [.otherAlphabet])
         }
     }
 
