@@ -24,6 +24,9 @@ final class WritingMenu: NSObject, NSMenuDelegate {
     private let kind: Kind
     private var source: Source?
     private let language = LanguageMenu()
+    private let tellers = TellerMenu()
+    /// The item the tellers are behind, in the menu bar.
+    private var told: NSMenuItem?
     let menu: NSMenu
 
     init(_ kind: Kind, title: String) {
@@ -45,13 +48,17 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         if kind == .view { new.hasHoles = split?.inspector.hasHoles ?? false }
         if kind == .format { new.elements = split?.editor?.elements ?? form.elements }
         if kind == .adding || kind == .section, let project { new.existing = Set(form.offers.filter { project.existing($0) != nil }.map(\.role)) }
+        // Without anything behind it the item is grey, as long as nobody tells what is selected.
+        defer { told?.submenu = split?.canSayTeller == true ? tellers.menu : nil }
         if new == source { return }
         source = new
+        told?.submenu = nil
+        told = kind == .section ? Self.toldBy() : nil
         // The languages move into the new item, and a menu can only be in one.
         for item in menu.items where item.submenu === language.menu { item.submenu = nil }
         menu.items = switch kind {
         case .adding: adding(form, new.existing)
-        case .section: adding(form, new.existing) + [.separator()] + Self.rowCommands(for: nil, new.labels, areUsed: new.usesLabels) + [.separator()] + moving
+        case .section: adding(form, new.existing) + [.separator()] + Self.rowCommands(for: nil, new.labels, areUsed: new.usesLabels, told: told) + [.separator()] + moving
         case .format: looks(form, new.elements)
         case .kind: Self.kinds(form.id)
         case .view: MainMenu.view(rows: new.usesLabels ? Self.shownRows(new.labels) : [], hasHoles: new.hasHoles)
@@ -116,9 +123,10 @@ final class WritingMenu: NSObject, NSMenuDelegate {
 
     /// Moving is not among them: rows are dragged, or go step by step with the keyboard (`RowStep`).
     /// - Parameters:
-    ///   - row: what the commands are about, or nil for the row the author is at.
+    ///   - row: the one the menu was opened on, or nil in the menu bar. `ProjectSplitController.rows(for:)` says which rows are meant.
     ///   - areUsed: whether the book has labels (`Project.usesLabels`). Until then they are behind one item.
-    static func rowCommands(for row: ContentsItem.ID?, _ labels: [SceneLabel], areUsed: Bool, tellers: [NSMenuItem] = []) -> [NSMenuItem] {
+    ///   - told: who tells them, if that can be said.
+    static func rowCommands(for row: ContentsItem.ID?, _ labels: [SceneLabel], areUsed: Bool, told: NSMenuItem?) -> [NSMenuItem] {
         // Shortcuts belong in the menu bar, not in a menu opened with the mouse.
         func key(_ key: String) -> String { row == nil ? key : "" }
         let items = [
@@ -129,13 +137,7 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         let beside = row == nil ? [] : [openBeside(), Pinboard.showRow(), .separator()]
         for item in beside + items { item.representedObject = row }
         let choices = rowLabels(for: row, labels)
-        var told: [NSMenuItem] = []
-        if !tellers.isEmpty {
-            let item = NSMenuItem(title: toldByTitle, action: nil, keyEquivalent: "")
-            item.submenu = NSMenu(title: toldByTitle)
-            item.submenu?.items = tellers
-            told = [.separator(), item]
-        }
+        let told = told.map { [.separator(), $0] } ?? []
         if areUsed { return beside + items + told + [.separator(), .sectionHeader(title: "Label")] + choices }
         let label = NSMenuItem(title: "Label", action: nil, keyEquivalent: "")
         label.submenu = NSMenu(title: "Label")
@@ -146,8 +148,13 @@ final class WritingMenu: NSObject, NSMenuDelegate {
     /// Who tells a chapter by "I".
     static let toldByTitle = "Told by"
 
-    /// For several rows at once there is only what can be said of all of them.
-    static func severalRows(tellers: [NSMenuItem]) -> [NSMenuItem] { tellers.isEmpty ? [] : [.sectionHeader(title: toldByTitle)] + tellers }
+    static func toldBy(_ tellers: [NSMenuItem] = []) -> NSMenuItem {
+        let item = NSMenuItem(title: toldByTitle, action: nil, keyEquivalent: "")
+        if tellers.isEmpty { return item }
+        item.submenu = NSMenu(title: toldByTitle)
+        item.submenu?.items = tellers
+        return item
+    }
 
     static let openBesideTitle = "Open beside"
 
@@ -245,6 +252,24 @@ final class WritingMenu: NSObject, NSMenuDelegate {
         languages.submenu = language.menu
         return Self.letterStyles() + [.separator()] + Self.elements(elements, of: form) + [.separator(), languages, .separator(), Self.showStyles()]
     }
+}
+
+/// Who tells the chapter the author is at, or those that are selected.
+private final class TellerMenu: NSObject, NSMenuDelegate {
+    let menu = NSMenu(title: WritingMenu.toldByTitle)
+
+    override init() {
+        super.init()
+        menu.delegate = self
+    }
+
+    /// There are no shortcuts here. Not for every key that is pressed.
+    func menuHasKeyEquivalent(
+        _ menu: NSMenu, for event: NSEvent, target: AutoreleasingUnsafeMutablePointer<AnyObject?>,
+        action: UnsafeMutablePointer<Selector?>
+    ) -> Bool { false }
+
+    func menuNeedsUpdate(_ menu: NSMenu) { menu.items = ProjectSplitController.inFront.map { $0.tellerItems($0.rows(for: nil)) } ?? [] }
 }
 
 /// The languages words can be marked as: that of the text, the likely ones, and every other the Mac knows.

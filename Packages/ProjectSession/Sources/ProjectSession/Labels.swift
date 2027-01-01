@@ -30,14 +30,22 @@ extension Contents {
 extension ProjectSession {
     /// Gives a row a label instead of the one it had, or none.
     public func setLabel(_ label: LabelID?, of item: ContentsItem.ID, at place: Place? = nil) throws {
-        try change(label == nil ? "Remove label" : "Label", at: place) { project, _ in
-            switch item {
-            case .zone: break
-            case .section(let id):
-                try project.setLabel(label, of: .section(id))
-                // The row of a scene without a home shows the label of either, so both have to say the same.
-                if let scene = project.sections[id]?.looseScene { try project.setLabel(label, of: .scene(scene.id)) }
-            case .scene(let id, _): try project.setLabel(label, of: .scene(id))
+        try setLabel(label, of: [item], at: place)
+    }
+
+    /// The same for several, as one undo.
+    public func setLabel(_ label: LabelID?, of items: [ContentsItem.ID], at place: Place? = nil) throws {
+        let name = label == nil ? "Remove label" : "Label"
+        try change(items.count > 1 && label == nil ? "Remove labels" : name, at: place) { project, _ in
+            for item in items {
+                switch item {
+                case .zone: break
+                case .section(let id):
+                    try project.setLabel(label, of: .section(id))
+                    // The row of a scene without a home shows the label of either, so both have to say the same.
+                    if let scene = project.sections[id]?.looseScene { try project.setLabel(label, of: .scene(scene.id)) }
+                case .scene(let id, _): try project.setLabel(label, of: .scene(id))
+                }
             }
             return place
         }

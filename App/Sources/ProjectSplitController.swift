@@ -108,8 +108,9 @@ final class ProjectSplitController: NSSplitViewController {
         sidebar.onOpen = { [weak self] item, isClick in self?.open(item, isClick: isClick) }
         sidebar.onFold = { [weak self] folding in self?.session.memory.folding = folding }
         sidebar.onName = { [weak self] item, title in self?.rename(item, to: title) }
-        sidebar.onDelete = { [weak self] item in self?.delete(item) }
-        sidebar.moves = { [weak self] id in self?.moves(id) }
+        sidebar.onDelete = { [weak self] in if let self { delete(rows()) } }
+        sidebar.mayName = { [weak self] id in self?.session.canChange(id) ?? false }
+        sidebar.carried = { [weak self] id in self.flatMap { $0.session.isEditable ? $0.rows(at: id) : nil } }
         sidebar.takesWords = { [weak self] drag in self?.source(of: drag)?.canSetLoose ?? false }
         sidebar.onWords = { [weak self] drag in
             guard let self, let page = source(of: drag) else { return false }
@@ -117,14 +118,14 @@ final class ProjectSplitController: NSSplitViewController {
             showLoose(holders)
             return !holders.isEmpty
         }
-        sidebar.onMove = { [weak self] moves, slot in self?.move(moves, to: slot) }
+        sidebar.onMove = { [weak self] rows, slot in self?.move(rows, to: slot) }
         sidebar.spokenMoves = { [weak self] id in self?.spokenActions(id) ?? [] }
         sidebar.onOpenBeside = { [weak self] item in self?.openBeside(item) }
         sidebar.outline.onLeaveBeside = { [weak self] in self?.openChosenBeside() }
         sidebar.onLeave = { [weak self] in self?.focusText() }
         sidebar.labels = { [weak self] in self?.session.project.labels ?? [] }
         sidebar.usesLabels = { [weak self] in self?.usesLabels ?? false }
-        sidebar.tellers = { [weak self] in self?.inspector.people.tellerItems($0, beside: $1) ?? [] }
+        sidebar.tellers = { [weak self] id in self.map { $0.tellerItems($0.rows(at: id)) } ?? [] }
         sidebar.footer.filters = { WritingMenu.filters(session.project.labels) }
         sidebar.footer.onShowAll = { [weak self] in self?.show(only: nil) }
         words.name = { [weak self] id in self.map { $0.contents.fullName(of: id, in: $0.session.project) } ?? "" }

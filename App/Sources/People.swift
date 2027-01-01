@@ -309,10 +309,15 @@ final class PeopleController: NSViewController, KeyboardKeeper {
 
     // MARK: Who tells a chapter
 
+    /// Whether `tellerItems` has any for these, without looking at who it could be.
+    func canSayTeller(of rows: [SectionID]) -> Bool {
+        session.isEditable && reader?.reading != nil && TellerChoices.sections(rows, of: session.project) != nil
+    }
+
     /// For rows of the sidebar: who tells them, and whom the author can choose. Nothing where nobody tells anything, and as long as the
     /// book isn't read.
-    /// - Parameter place: where the rows are, for the list of everybody.
-    func tellerItems(_ rows: [SectionID], beside place: @escaping () -> (view: NSView, place: NSRect)?) -> [NSMenuItem] {
+    /// - Parameter place: runs something where the rows are, for the list of everybody.
+    func tellerItems(_ rows: [SectionID], beside place: @escaping (@escaping (NSView, NSRect) -> Void) -> Void) -> [NSMenuItem] {
         guard session.isEditable, let reading = reader?.reading, let choices = TellerChoices(rows, in: reading, session.project, chapter: chapter) else { return [] }
         let sections = choices.sections
         func keep(_ who: BookReader.Teller?) { self.keep { try reader?.keep(teller: who, ofOnly: sections) } }
@@ -324,8 +329,9 @@ final class PeopleController: NSViewController, KeyboardKeeper {
             return item
         }
         let other = NSMenuItem.doing(choices.people.isEmpty ? "Somebody new…" : "Somebody else…") { [weak self] in
-            guard let self, let at = place() else { return }
-            choose(from: choices.everybody, "Told by…", beside: at.view, at.place, new: { try $0.keep(teller: .new($1), ofOnly: sections) }) { try $0.keep(teller: .known($1), ofOnly: sections) }
+            place { view, place in
+                self?.choose(from: choices.everybody, "Told by…", beside: view, place, new: { try $0.keep(teller: .new($1), ofOnly: sections) }) { try $0.keep(teller: .known($1), ofOnly: sections) }
+            }
         }
         return [line, .separator()] + people + [other, .separator(), .doing("Let the app work it out", isChosen: choices.isWorkedOut) { keep(nil) }]
     }

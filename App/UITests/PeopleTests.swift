@@ -242,10 +242,7 @@ final class PeopleTests: AppTestCase {
         let chapters = window.outlines.firstMatch, ninth = chapters.staticTexts["The ninth chair"].firstMatch, kept = chapters.staticTexts["What I kept"].firstMatch
         func tell(_ title: String, _ chapter: XCUIElement) {
             chapter.rightClick()
-            let menu = app.menuItems["Told by"].firstMatch
-            assertComes(menu, "Who tells the chapter")
-            menu.hover()
-            choose(inOpenMenu: title)
+            choose(inOpenMenu: "Told by", then: title)
         }
         showList()
         assertComes(row("The narrator", in: list), "Nobody knows yet who it is")
@@ -258,10 +255,14 @@ final class PeopleTests: AppTestCase {
         ninth.click()
         XCUIElement.perform(withKeyModifiers: .command) { kept.click() }
         kept.rightClick()
-        choose(inOpenMenu: "Let the app work it out")
+        choose(inOpenMenu: "Told by", then: "Let the app work it out")
         wait("Both are worked out again") { self.count("The narrator") == 1 }
         app.typeKey("z", modifierFlags: .command)
         wait("One undo for both") { self.count("Nilla") == 1 && self.count("The narrator") == 0 }
+        // The menu bar has the same for the chapter the author is at, without a right click.
+        kept.click()
+        choose("Section", "Told by", "Merrow")
+        wait("Merrow tells this one too") { self.count("Nilla") == 0 && self.count("Merrow") == 1 }
     }
 
     // MARK: Through the book

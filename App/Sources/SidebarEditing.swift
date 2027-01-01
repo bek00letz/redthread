@@ -6,8 +6,8 @@ import ProjectSession
 // Naming rows in place, their menu, and dragging them.
 
 extension SidebarController {
-    /// The row the author is at. Nil while several are selected: what is about one row isn't about any of them.
-    var chosen: ContentsItem? { hasSeveral ? nil : (outline.item(atRow: outline.selectedRow) as? Row)?.item }
+    /// The rows selected in the list, which is the one the author is at unless they select others.
+    var selected: [ContentsItem.ID] { outline.selectedRowIndexes.compactMap { (outline.item(atRow: $0) as? Row)?.item.id } }
     /// The author selected more than one, to say the same of all of them.
     var hasSeveral: Bool { outline.selectedRowIndexes.count > 1 }
 
@@ -27,10 +27,7 @@ extension SidebarController {
             guard let self, let row = outline.item(atRow: index) as? Row else { return }
             onOpenBeside(row.item.id)
         }
-        outline.onDelete = { [weak self] in
-            guard let self, let chosen else { return NSSound.beep() }
-            onDelete(chosen)
-        }
+        outline.onDelete = { [weak self] in self?.onDelete() }
     }
 
     // MARK: Naming
@@ -42,7 +39,7 @@ extension SidebarController {
 
     /// Turns the title in the list into a field to type in. Return keeps the new title, Escape the old one.
     func beginNaming(_ id: ContentsItem.ID) {
-        guard naming == nil, let row = find(rows, id), row.item.id.section != nil, moves(id) != nil else { return }
+        guard naming == nil, let row = find(rows, id), row.item.id.section != nil, mayName(id) else { return }
         var parent = row.parent
         while let holder = parent {
             if !outline.isItemExpanded(holder) { outline.expandItem(holder) }
@@ -91,13 +88,8 @@ extension SidebarController: NSTextFieldDelegate {
 extension SidebarController: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         guard let row = outline.item(atRow: outline.clickedRow) as? Row, row.item.id.section != nil else { return menu.items = [] }
-        let index = outline.clickedRow, isOfSeveral = hasSeveral && outline.selectedRowIndexes.contains(index)
-        let rows = isOfSeveral ? outline.selectedRowIndexes.compactMap { (outline.item(atRow: $0) as? Row)?.item.id } : [row.item.id]
-        let told = tellers(rows.compactMap { if case .section(let id) = $0 { id } else { nil } }) { [weak self] in
-            guard let self, outline.numberOfRows > index else { return nil }
-            return (outline, outline.rect(ofRow: index))
-        }
-        menu.items = isOfSeveral ? WritingMenu.severalRows(tellers: told) : WritingMenu.rowCommands(for: row.item.id, labels(), areUsed: usesLabels(), tellers: told)
+        let told = tellers(row.item.id)
+        menu.items = WritingMenu.rowCommands(for: row.item.id, labels(), areUsed: usesLabels(), told: told.isEmpty ? nil : WritingMenu.toldBy(told))
     }
 }
 
@@ -112,9 +104,9 @@ extension NSPasteboard.PasteboardType {
 
 extension SidebarController {
     func outlineView(_ view: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
-        // One row moves at a time.
-        guard naming == nil, filter == nil, let row = item as? Row, moves(row.item.id) != nil,
-              !hasSeveral || !outline.isRowSelected(outline.row(forItem: row)) else { return nil }
+        // AppKit asks for each row that is selected. What is inside one of them comes along with it.
+        guard naming == nil, filter == nil, let row = item as? Row, let rows = carried(row.item.id), rows.moves != nil,
+              rows.outermost.contains(where: { $0.id == row.item.id }) else { return nil }
         let writer = NSPasteboardItem()
         writer.setString("", forType: .sidebarRow)
         onCarry(row.item.id, writer)
@@ -124,13 +116,13 @@ extension SidebarController {
     func outlineView(
         _ view: NSOutlineView, draggingSession: NSDraggingSession, willBeginAt point: NSPoint, forItems items: [Any]
     ) {
-        dragging = (items.first as? Row).flatMap { moves($0.item.id) }
+        dragged = (items.first as? Row).flatMap { carried($0.item.id) }
         showAgain()
         if let window = view.window {
-            // The row hangs beside the pointer, not over the place where it will land.
+            // The rows hang beside the pointer, not over the place where they will land. A few say enough of many.
             let pointer = view.convert(window.convertPoint(fromScreen: point), from: nil)
-            draggingSession.enumerateDraggingItems(options: [], for: view, classes: [NSPasteboardItem.self]) { item, _, _ in
-                item.draggingFrame.origin = NSPoint(x: pointer.x + 16, y: pointer.y + 12)
+            draggingSession.enumerateDraggingItems(options: [], for: view, classes: [NSPasteboardItem.self]) { item, index, _ in
+                item.draggingFrame.origin = NSPoint(x: pointer.x + 16, y: pointer.y + 12 + CGFloat(min(index, 4)) * item.draggingFrame.height)
             }
         }
         #if DEBUG
@@ -233,11 +225,11 @@ extension SidebarController {
             return isTaken
         }
         // Where the line is, and nowhere else.
-        guard let slot = proposed, let moves = dragging else { return false }
+        guard let slot = proposed, let rows = dragged else { return false }
         #if DEBUG
         Rehearsal.note("dropped at \(slot)")
         #endif
-        onMove(moves, slot)
+        onMove(rows, slot)
         return true
     }
 
@@ -247,7 +239,7 @@ extension SidebarController {
         #if DEBUG
         Rehearsal.note("drag ended, operation \(operation.rawValue)")
         #endif
-        dragging = nil
+        dragged = nil
         leaveDrop()
         showAgain()
         // Chapters that opened under the pointer close again, and the row the author is at is marked.

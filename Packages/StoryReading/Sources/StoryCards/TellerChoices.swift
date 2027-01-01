@@ -25,11 +25,19 @@ public struct TellerChoices: Hashable, Sendable {
     /// More than these are no help in a menu.
     static let few = 8
 
-    /// - Parameter rows: the sections chosen in the sidebar.
-    /// - Returns: nil if nobody tells any of them by "I", such as a dedication.
-    public init?(_ rows: [SectionID], in reading: BookReading, _ project: Project, chapter: (SectionID) -> String) {
+    /// The chapters these rows of the sidebar stand for. Nil if nobody tells one of them by "I", such as a dedication, or if they
+    /// belong to different stories.
+    public static func sections(_ rows: [SectionID], of project: Project) -> [SectionID]? {
         let sections = BookReading.chapters(in: rows, of: project)
-        guard let first = sections.first, sections.allSatisfy({ project.world(of: $0) == project.world(of: first) }) else { return nil }
+        guard let first = sections.first, rows.allSatisfy({ !BookReading.chapters(in: [$0], of: project).isEmpty }),
+              sections.allSatisfy({ project.world(of: $0) == project.world(of: first) }) else { return nil }
+        return sections
+    }
+
+    /// - Parameter rows: the sections chosen in the sidebar.
+    /// - Returns: nil where `sections` is.
+    public init?(_ rows: [SectionID], in reading: BookReading, _ project: Project, chapter: (SectionID) -> String) {
+        guard let sections = Self.sections(rows, of: project), let first = sections.first else { return nil }
         let tellers = sections.map(reading.narration.teller), said = tellers.filter(\.isSaid).compactMap { $0.who?.item }
         self.sections = sections
         isWorkedOut = !tellers.contains { $0.isSaid || $0.isApart }
