@@ -23,8 +23,12 @@ extension ProjectSplitController {
         }
         page.onLeftBehind = { [weak self] in self?.sayLeftBehind($0) }
         page.pageMenuItems = { [weak self, weak page] in
-            let name = page.flatMap { page in self?.inspector.people.reader?.name(at: page.selection) }
-            return WritingMenu.pageItems(canSetLoose: page?.canSetLoose ?? false, name: name)
+            let name = page.flatMap { self?.inspector.people.name(at: $0.selection) }
+            return WritingMenu.pageItems(canSetLoose: page?.canSetLoose ?? false, name: name, adding: name == nil ? page.flatMap { self?.addingItem($0) } : nil)
+        }
+        page.firstMenuItems = { [weak self, weak page] in
+            guard let self, let name = page.flatMap({ self.inspector.people.name(at: $0.selection) }), let title = inspector.people.cardTitle(name) else { return [] }
+            return [.doing(title) { [weak self] in self?.goToCard(of: name) }]
         }
         page.pictureMenuItems = { WritingMenu.pictureItems($0) }
         return page

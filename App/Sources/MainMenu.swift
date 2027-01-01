@@ -40,7 +40,9 @@ enum MainMenu {
 
     static func sidebar() -> NSMenuItem { item("Show sidebar", #selector(ProjectSplitController.showOrHideSidebar(_:)), "s", [.command, .control]) }
     static func inspector() -> NSMenuItem { item("Show inspector", #selector(NSSplitViewController.toggleInspector(_:)), "i", [.command, .option]) }
-    static func people() -> NSMenuItem { item("People and places", #selector(ProjectSplitController.showPeople(_:)), "c", [.command, .control]) }
+    /// With the caret in a name it says whose card it shows.
+    static let peopleTitle = "People and places"
+    static func people() -> NSMenuItem { item(peopleTitle, #selector(ProjectSplitController.showPeople(_:)), "c", [.command, .control]) }
     /// Also what the bar's button says.
     static let lastPlaces = "Where was I?"
 
