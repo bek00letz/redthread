@@ -76,6 +76,7 @@ extension ProjectSplitController {
         let carried = (sender as? NSMenuItem)?.representedObject
         if let id = carried as? ContentsItem.ID ?? (carried as? RowLabel)?.row { return contents.item(id) }
         // A list of only some rows may leave out the one the author is at.
+        if sidebar.hasSeveral { return nil }
         return sidebar.chosen ?? sidebar.marked.flatMap { contents.item(.section($0.section)) }
     }
 

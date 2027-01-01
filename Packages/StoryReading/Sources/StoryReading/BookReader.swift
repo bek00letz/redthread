@@ -60,6 +60,7 @@ public final class BookReader {
         makeWorker = { ReadingWorker(model: $0, secondOpinion: secondOpinion, source: source, conditions: conditions, pace: pace, file: file, gate: $1) }
         worker = makeWorker(model, Gate())
         session.observe(self) { [weak self] in self?.projectChanged($0.previous) }
+        session.nextTold = { [weak self] place, after in self?.reading?.nextTold(place, isGone: true) { after.stillHas(.section($0)) } }
         session.beforeClosing(self) { [weak self] in await self?.close() }
         start()
     }

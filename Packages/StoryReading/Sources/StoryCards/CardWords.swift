@@ -1,6 +1,8 @@
 import Foundation
+import ProjectModel
 import StoryFacts
 import StoryMemory
+import StoryReading
 
 /// What the cards say, in the one language the app speaks so far. Another language is another table like this one.
 enum CardWords {
@@ -20,8 +22,21 @@ enum CardWords {
         }
     }
 
+    /// Whoever tells the book by "I", as long as nobody knows who that is.
+    static let narrator = "The narrator"
+
+    /// "Tells the whole book", "Tells 12 chapters, from Chapter 1". Nil if they tell nothing.
+    static func tells(_ told: [SectionID], in reading: BookReading, _ chapter: (SectionID) -> String) -> String? {
+        guard let first = told.first else { return nil }
+        if told.count == 1 { return "Tells \(chapter(first))" }
+        let isAll = Set(reading.narration.parts.filter { $0.words > 0 }.map(\.section)).subtracting(told).isEmpty
+        return isAll ? "Tells the whole book" : "Tells \(told.count.formatted()) chapters, from \(chapter(first))"
+    }
+
     /// Over what becomes of a place after the point the author is at.
     static let later = "Later"
+    /// Over the scenes somebody is in.
+    static let inTheBook = "In the book"
     /// Over what the author said about words that are gone.
     static let gone = "No longer in the text"
     /// Over what they said about somebody nobody finds any more, though the words are there.
@@ -45,6 +60,14 @@ enum CardWords {
     static func concluded(from words: String) -> String { "Concluded from \(quoted(words))" }
     static func concluded(_ conclusion: Conclusion) -> String { "Concluded: \(conclusion.text)" }
     static func title(_ conclusion: Conclusion) -> String { conclusion.text.prefix(1).uppercased() + conclusion.text.dropFirst() }
+
+    /// "Tobin and Greta", "Tobin, Greta and 4 others"
+    static func some(_ names: [String]) -> String {
+        names.count <= 3 ? list(names) : list(names.prefix(2) + ["\(names.count - 2) others"])
+    }
+
+    /// Between two scenes, or after the last one.
+    static func away(_ scenes: Int, isLast: Bool) -> String { isLast ? "Not in the \(scenes) scenes after that" : "Away for \(scenes) scenes" }
 
     /// "14 times, first in Chapter 1"
     static func times(_ count: Int?, first chapter: String) -> String {
@@ -90,6 +113,15 @@ enum CardWords {
 
     /// "Mr. Pell’s", also after an s.
     static func whose(_ name: String) -> String { "\(name)’s" }
+
+    /// What was said of a chapter and not of any words. Nil for everything else.
+    static func lost(_ answer: LostAnswer) -> String? {
+        switch answer.meaning {
+        case .teller: answer.gone == nil ? "You said they are the narrator" : "You said they tell a chapter that is gone"
+        case .otherTeller: "You said somebody else tells a chapter that is part of another one now"
+        case .fact, .mention, .anchor, .realHistory, .countedFrom, .sameTime: nil
+        }
+    }
 
     static func quoted(_ words: String) -> String { "“\(words)”" }
 }

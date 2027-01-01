@@ -5,6 +5,7 @@ import ProjectEditor
 import ProjectModel
 import ProjectSession
 import StoryReading
+import StoryTime
 
 /// The one page for everything the app draws of the story by itself, with the switch between the boards at its top. Only the one in
 /// sight is worked out.
@@ -39,7 +40,9 @@ public final class StoryBoards: NSViewController, InPlaceOfPage {
     required init?(coder: NSCoder) { nil }
 
     public var onLeave: () -> Void = {} { didSet { (people.onLeave, scenes.onLeave) = (onLeave, onLeave) } }
-    public var onOpenCard: (ItemID) -> Void = { _ in } { didSet { (people.onOpenCard, scenes.onOpenCard) = (onOpenCard, onOpenCard) } }
+    public var onOpenCard: (Who) -> Void = { _ in } {
+        didSet { (people.onOpenCard, scenes.onOpenCard) = ({ [onOpenCard] in onOpenCard(.item($0)) }, onOpenCard) }
+    }
     public var onGo: (Passage, SectionID) -> Void = { _, _ in } { didSet { (people.onGo, scenes.onGo) = (onGo, onGo) } }
     public var textSize: CGFloat = PageLook.usualSize { didSet { (people.textSize, scenes.textSize) = (textSize, textSize) } }
 

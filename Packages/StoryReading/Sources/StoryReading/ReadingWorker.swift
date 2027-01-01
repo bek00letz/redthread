@@ -188,7 +188,7 @@ actor ReadingWorker {
         if Task.isCancelled { return nil }
         let what = await facts.read(
             project, record: who.record, timeline: timeline, read: source?.facts(in: project, about: who.record) ?? ReadFacts(),
-            answers: project.factAnswers(who.record), cache: stored.facts, ties: stored.ties, saidFacts: stored.said, previous: last?.facts, isAsking: false
+            answers: project.factAnswers(who.record), telling: project.tellingAnswers(who.record), cache: stored.facts, ties: stored.ties, saidFacts: stored.said, previous: last?.facts, isAsking: false
         )
         if Task.isCancelled { return nil }
 

@@ -26,7 +26,7 @@ struct TookTooLong: Error {}
 @MainActor
 final class Stage {
     let session: ProjectSession, reader: BookReader, page: ScenesBoardController
-    var opened: [ItemID] = [], went: [Passage] = [], left = 0
+    var opened: [Who] = [], went: [Passage] = [], left = 0
     private let folder: URL
 
     init(_ book: Project, _ names: [String], size: CGSize = CGSize(width: 1180, height: 620), appearance: NSAppearance.Name = .aqua) async throws {

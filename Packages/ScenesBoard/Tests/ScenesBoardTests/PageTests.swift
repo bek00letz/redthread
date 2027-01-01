@@ -39,7 +39,7 @@ struct PageTests {
     @Test func aNameOpensTheCardAndAStopItsWords() async throws {
         let stage = try await Stage(Books.short(), Books.names)
         stage.page.board(stage.board, didClick: try stage.card("Maren"))
-        #expect(stage.opened == [try stage.item("Maren")])
+        #expect(stage.opened == [.item(try stage.item("Maren"))])
         let paper = try #require(stage.page.paper(for: stage.stop(4)))
         #expect(paper.heading?.title == "The ledger" && paper.heading?.line == "Chapter 2")
         #expect(paper.parts.map(\.sentence) == ["Isolde", "Perrin", "Maren"] && paper.parts.allSatisfy { $0.places.count == 1 })
@@ -116,8 +116,8 @@ struct PageTests {
     /// The window tests look at this book, and run where nobody can look along.
     @Test func theSampleBookHasLines() async throws {
         let stage = try await Stage(InventedText.cast(), ["Ilse Brandt", "Ilse", "Tobin", "Greta Holm", "Greta", "Merrow", "Brandt"])
-        #expect(stage.page.cast.rows.map(\.name) == ["Ilse Brandt"] && stage.page.cast.stops.count(where: { !$0.who.isEmpty }) > 1)
-        #expect(stage.board.contents.threads.map(\.name) == ["Ilse Brandt, Chapter 1 to Chapter 3"])
-        #expect(stage.page.menuOfOthers().items.contains { $0.title == "Tobin, in 1 scene" })
+        #expect(stage.page.cast.rows.map(\.name) == ["Tobin", "Ilse Brandt"] && stage.page.cast.stops.count(where: { !$0.who.isEmpty }) > 1)
+        #expect(stage.board.contents.threads.map(\.name) == ["Tobin, Chapter 1 to Chapter 2", "Ilse Brandt, Chapter 1 to Chapter 3"])
+        #expect(stage.page.menuOfOthers().items.contains { $0.title == "Greta Holm, in 1 scene" })
     }
 }

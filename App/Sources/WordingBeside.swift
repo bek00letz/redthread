@@ -16,7 +16,7 @@ import Wording
 final class WordingBeside {
     private unowned let split: ProjectSplitController
     private lazy var models = OnlineParts.models
-    private lazy var help = WordingHelp(models, split.session) { [session = split.session] in session.names.words }
+    private lazy var help = WordingHelp(models, split.session) { [session = split.session] in session.knownWords.names }
     private lazy var panel = WordingPanel(help, models)
     private lazy var strip = WordingStrip(panel)
     private var isMade = false

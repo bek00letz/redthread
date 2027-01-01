@@ -32,6 +32,8 @@ public struct BookReading: Sendable {
     public let timeline: Timeline
     /// What the book says about people and places.
     public let facts: FactReading
+    /// Which parts of it are told by "I", and by whom.
+    public var narration: Narration { facts.narration }
     /// Everything only the author can settle, in reading order, without what they never want to be asked.
     /// `BookReader.questions` also leaves out what was just answered or put off.
     public let questions: [BookQuestion]
@@ -46,6 +48,10 @@ public struct BookReading: Sendable {
     /// The names in the book, as they can be spelled. Worked out with the reading, so looking a word up costs nothing.
     public let spellings: Set<String>
     public internal(set) var model: ModelState
+
+    private let everyScene: [StoryScene]
+    /// Every scene that tells of something, as the book tells them, and those without a place in it at the end.
+    public func scenes() -> [StoryScene] { everyScene }
 
     /// The decision that put a question off, whether or not its day has come.
     let putOff: [BookQuestion.ID: DecisionID]
@@ -122,6 +128,7 @@ extension BookReading {
             }
         }
         self.homes = homes
+        everyScene = StoryScene.all(project, record, timeline, facts)
         let said = project.familyAnswers(record), yes = said.filter(\.isTrue)
         ties = [Tie].joined(yes.map(\.tie) + facts.ties.filter { tie in
             // A model's words stand under what the author said yes to.

@@ -294,6 +294,10 @@ public final class ProjectSession {
     /// Whether to save before this is closed. If the journal can't be written, only the file is left for everything.
     public var needsSaving: Bool { hasUnsavedChanges || !isAllInFile && trouble.contains(.journalStopped) }
 
+    /// Where whoever tells a section or a scene by "I" tells next, for when it is deleted and the author said who that is. Only
+    /// whoever reads the book knows.
+    public var nextTold: (_ place: Subject, _ after: Project) -> SectionID? = { _, _ in nil }
+
     // MARK: Hearing about changes
 
     /// Calls back after every change for as long as the owner lives.
@@ -376,6 +380,7 @@ public final class ProjectSession {
             return after
         }
         changed = package.namingGone(in: changed, since: previous)
+        changed.keepTellers(since: previous, ids: &ids, heir: nextTold)
         if !pictures.isEmpty {
             // All of them, or none.
             var package = package

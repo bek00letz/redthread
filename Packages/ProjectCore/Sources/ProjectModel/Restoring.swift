@@ -56,7 +56,10 @@ extension Project {
         }
         // How a word is spelled is said of the book, whether or not the word is in it right now.
         if decision.kind == .spelledRight { return decision }
-        guard decision.world.map({ world in worlds.contains { $0.id == world } }) ?? true, decision.subjects.allSatisfy(isHere),
+        let hasWorld = decision.world.map { world in worlds.contains { $0.id == world } } ?? true
+        // Nothing else in the book would say that somebody tells it, so that is never left behind.
+        if decision.isAboutTelling { return hasWorld ? decision : nil }
+        guard hasWorld, decision.subjects.allSatisfy(isHere),
               decision.names.allSatisfy(isHere) else { return nil }
         var result = decision
         result.passages = decision.passages.compactMap(located)

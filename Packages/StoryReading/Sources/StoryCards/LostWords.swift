@@ -17,6 +17,10 @@ public struct LostWords: Hashable, Sendable, Identifiable {
     /// - Parameter isOnCard: whom it is about is clear from where it stands.
     init(_ answer: LostAnswer, in reading: BookReading, isOnCard: Bool) {
         self.answer = answer
+        if let line = CardWords.lost(answer) {
+            (text, self.line, place, section) = (answer.name ?? "Somebody else", line, nil, nil)
+            return
+        }
         let index = answer.gone ?? 0, words = answer.words[index]
         section = reading.section(of: words)
         guard answer.gone != nil else {
@@ -37,6 +41,7 @@ public struct LostWords: Hashable, Sendable, Identifiable {
         case .countedFrom:
             index == 0 ? "You said this counts from \(other ?? "other words")" : "You said \(other ?? "something") counts from this"
         case .sameTime: "You said this is the same time as \(other ?? "other words")"
+        case .teller, .otherTeller: ""
         }
     }
 }

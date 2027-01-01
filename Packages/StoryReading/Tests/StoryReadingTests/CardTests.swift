@@ -100,13 +100,13 @@ struct CardTests {
         let (session, reader) = try await open(), list = list(session, reader)
         #expect(list.rows.compactMap(\.heading).prefix(2) == ["People", "Places"])
         #expect(Set(list.rows.map(\.id)).count == list.rows.count)
-        #expect(Set(list.rows.compactMap { $0.entry?.id }) == Set(reader.reading!.record.entities.map(\.id)))
+        #expect(Set(list.rows.compactMap { $0.entry?.item }) == Set(reader.reading!.record.entities.map(\.id)))
         let ilse = try #require(list.rows.compactMap(\.entry).first { $0.name.hasPrefix("Ilse") })
         #expect(ilse.line == "First in Chapter 1 · The lamp")
         await session.close()
     }
 
-    @Test func aCardSaysWhereTheNameStandsAndThenTheFactsEachWithItsChapter() async throws {
+    @Test func aCardSaysTheFactsEachWithItsChapterAndThenWhereTheNameStands() async throws {
         let (session, reader) = try await open(), card = try #require(try card(id("Tobin", reader), session, reader))
         #expect(card.name == "Tobin" && card.line == "Person")
         // "Her brother Tobin was a baker in Vell": the words before the name don't hide what he is.
@@ -115,7 +115,7 @@ struct CardTests {
         #expect(hair.line == "Chapter 2 · What the tide left" && hair.sentence == "Tobin had black hair, and salt in it." && !hair.isAuthors)
         #expect(hair.place.passage.map(session.project.stillReads) == true)
         // The one name is over the card already, so it isn't said again.
-        #expect(card.rows.prefix(2).map(\.id) == [.name("Tobin"), .heading("Looks")] && Set(card.rows.map(\.id)).count == card.rows.count)
+        #expect(card.rows.first?.id == .heading("Looks") && card.rows.map(\.id).contains([.heading("In the book"), .name("Tobin")]) && Set(card.rows.map(\.id)).count == card.rows.count)
         let nurse = try #require(facts(try self.card(id("Ilse", reader), session, reader)).first { $0.text.hasPrefix("a nurse") })
         #expect(nurse.line == "Earlier · Chapter 3 · A coat on the hook")
         await session.close()
@@ -520,7 +520,7 @@ struct CardTests {
         #expect(!parts(all[3]).later.contains { $0.place.section == all[3] })
         let rows = try #require(card(house, session, reader, at: all[0])).rows
         let later = try #require(rows.firstIndex(of: .heading("Later"))), found = try #require(rows.firstIndex { if case .fact = $0.id { true } else { false } })
-        #expect(found < later && rows.first?.id == .name("Larkhouse") && Set(rows.map(\.id)).count == rows.count && first.later.allSatisfy { $0.line.contains(" · ") })
+        #expect(found < later && rows.map(\.id).contains([.heading("In the book"), .name("Larkhouse")]) && Set(rows.map(\.id)).count == rows.count && first.later.allSatisfy { $0.line.contains(" · ") })
         await session.close()
     }
 

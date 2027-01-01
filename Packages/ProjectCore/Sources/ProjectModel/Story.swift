@@ -123,6 +123,12 @@ public struct Decision: Hashable, Sendable, Identifiable {
         public static let related: Kind = "related"
         public static let notRelated: Kind = "not-related"
 
+        // Who tells the book by "I". They hang on sections and scenes and not on words, so they hold however those are rewritten.
+        /// Whoever tells the sections and scenes among the subjects is the item among them, and with it whatever else the same one tells.
+        public static let toldBy: Kind = "told-by"
+        /// Somebody else tells the subjects.
+        public static let toldApart: Kind = "told-apart"
+
         /// The subject has died. The author says so; nothing in the book is read for it.
         public static let died: Kind = "died"
         /// Where the author put the subject on a board that draws itself. `answer` says which board and where on it.

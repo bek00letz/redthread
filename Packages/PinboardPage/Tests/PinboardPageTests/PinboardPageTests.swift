@@ -381,4 +381,21 @@ struct PinboardPageTests {
         page.choose()
         #expect(answers == [table.ilse])
     }
+
+    @Test("Where it can be somebody new, what is typed is the last line, unless somebody has that name")
+    func somebodyNew() throws {
+        var answers: [Subject?] = [], added: [String] = []
+        let page = OwnerPage(table.choices, add: { added.append($0) }) { answers.append($0) }
+        page.loadView()
+        #expect(page.new == nil && page.table.numberOfRows == 3)
+        page.find("lark")
+        #expect(page.shown.map(\.id) == [table.larkhouse] && page.new == "lark" && page.table.numberOfRows == 2 && page.table.selectedRow == 0)
+        page.find(" larkhouse ")
+        #expect(page.new == nil && page.table.numberOfRows == 1)
+        page.find(" Nilla ")
+        #expect(page.shown.isEmpty && page.table.numberOfRows == 1 && page.table.selectedRow == 0)
+        page.choose()
+        page.choose()
+        #expect(added == ["Nilla"] && answers.isEmpty)
+    }
 }

@@ -6,8 +6,10 @@ import ProjectSession
 // Naming rows in place, their menu, and dragging them.
 
 extension SidebarController {
-    /// The row the author is at.
-    var chosen: ContentsItem? { (outline.item(atRow: outline.selectedRow) as? Row)?.item }
+    /// The row the author is at. Nil while several are selected: what is about one row isn't about any of them.
+    var chosen: ContentsItem? { hasSeveral ? nil : (outline.item(atRow: outline.selectedRow) as? Row)?.item }
+    /// The author selected more than one, to say the same of all of them.
+    var hasSeveral: Bool { outline.selectedRowIndexes.count > 1 }
 
     func prepareForEditing() {
         outline.doubleAction = #selector(doubleClicked)
@@ -89,7 +91,13 @@ extension SidebarController: NSTextFieldDelegate {
 extension SidebarController: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         guard let row = outline.item(atRow: outline.clickedRow) as? Row, row.item.id.section != nil else { return menu.items = [] }
-        menu.items = WritingMenu.rowCommands(for: row.item.id, labels(), areUsed: usesLabels())
+        let index = outline.clickedRow, isOfSeveral = hasSeveral && outline.selectedRowIndexes.contains(index)
+        let rows = isOfSeveral ? outline.selectedRowIndexes.compactMap { (outline.item(atRow: $0) as? Row)?.item.id } : [row.item.id]
+        let told = tellers(rows.compactMap { if case .section(let id) = $0 { id } else { nil } }) { [weak self] in
+            guard let self, outline.numberOfRows > index else { return nil }
+            return (outline, outline.rect(ofRow: index))
+        }
+        menu.items = isOfSeveral ? WritingMenu.severalRows(tellers: told) : WritingMenu.rowCommands(for: row.item.id, labels(), areUsed: usesLabels(), tellers: told)
     }
 }
 
@@ -104,7 +112,9 @@ extension NSPasteboard.PasteboardType {
 
 extension SidebarController {
     func outlineView(_ view: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
-        guard naming == nil, filter == nil, let row = item as? Row, moves(row.item.id) != nil else { return nil }
+        // One row moves at a time.
+        guard naming == nil, filter == nil, let row = item as? Row, moves(row.item.id) != nil,
+              !hasSeveral || !outline.isRowSelected(outline.row(forItem: row)) else { return nil }
         let writer = NSPasteboardItem()
         writer.setString("", forType: .sidebarRow)
         onCarry(row.item.id, writer)

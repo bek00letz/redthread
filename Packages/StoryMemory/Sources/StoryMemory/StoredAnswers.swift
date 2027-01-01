@@ -57,8 +57,10 @@ extension StoryRecord {
     /// Whom an answer means who may be known by name only: the item of the project, whoever has the identity in this
     /// reading, or whoever alone is called what the answer says. An identity may change with a rename or on another Mac.
     public func meant(by decision: Decision, in project: Project) -> ItemID? {
-        guard decision.subjects.count == 1, decision.subjects[0].form == .item else { return nil }
-        return whoIsNow(ItemID(decision.subjects[0].uuid), called: decision.names.first, in: decision.world, project)
+        // A chapter or a scene beside them is where it was said.
+        let who = decision.subjects.filter { $0.form == .item }
+        guard who.count == 1 else { return nil }
+        return whoIsNow(ItemID(who[0].uuid), called: decision.names.first, in: decision.world, project)
     }
 
     /// Who somebody kept in the project is in this reading. Everything that belongs to a person or a place goes by this one rule.
