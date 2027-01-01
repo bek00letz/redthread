@@ -209,8 +209,8 @@ struct WebPage {
             paragraph.role = .heading(level)
             paragraph.headingLevel = level
         }
-        // Paragraphs on a page have a gap between them, so only an empty line looks like one.
-        result.paragraphs += paragraph.cut(block.kind == .paragraph ? .line : .inOnePiece)
+        paragraph.isOnePiece = block.kind != .paragraph
+        result.paragraphs += paragraph.withEmptyLinesApart
     }
 
     private mutating func addPicture(_ node: xmlNodePtr) {

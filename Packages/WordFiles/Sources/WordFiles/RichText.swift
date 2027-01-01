@@ -46,7 +46,7 @@ struct RichText {
             return !headGroups.contains(RichPiece.purpose(inside).name)
         }
         guard let paragraphs = reader.paragraphs(body) else { return nil }
-        return DraftedText(paragraphs: paragraphs.flatMap { $0.cut($0.lineBreak) }, report: reader.report, pictures: reader.pictures)
+        return DraftedText(paragraphs: paragraphs.flatMap(\.withEmptyLinesApart), report: reader.report, pictures: reader.pictures)
     }
 
     /// Rich text together with its pictures in one piece of data.
@@ -325,9 +325,9 @@ struct RichText {
 
     private mutating func drafts(_ text: NSAttributedString) -> [DraftParagraph] {
         var result: [DraftParagraph] = [], block = DraftBlock(), boxes: [[RichPiece]] = []
-        var lineBreak = DraftParagraph.LineBreak.line
+        var isOnePiece = false
         func finish(_ reader: inout RichText) {
-            result.append(DraftParagraph(block: block, lineBreak: lineBreak))
+            result.append(DraftParagraph(block: block, isOnePiece: isOnePiece))
             block = DraftBlock()
             let waiting = boxes
             boxes = []
@@ -339,7 +339,7 @@ struct RichText {
             let next = string.range(of: sign, range: NSRange(location: position, length: string.length - position))
             let end = next.location == NSNotFound ? string.length : next.location
             text.enumerateAttributes(in: NSRange(location: position, length: end - position)) { attributes, range, _ in
-                lineBreak = Self.lineBreak(attributes[.paragraphStyle] as? NSParagraphStyle)
+                isOnePiece = (attributes[.paragraphStyle] as? NSParagraphStyle)?.textLists.isEmpty == false
                 if let attachment = attributes[.attachment] as? NSTextAttachment { return addFile(attachment, to: &block) }
                 let run = Self.run(attributes)
                 for (index, line) in Fragment(plain: string.substring(with: range)).lines.enumerated() {
@@ -404,13 +404,6 @@ struct RichText {
         var paragraphs = paragraphs
         while paragraphs.last?.block.inlines.isEmpty == true { paragraphs.removeLast() }
         return paragraphs
-    }
-
-    private static func lineBreak(_ style: NSParagraphStyle?) -> DraftParagraph.LineBreak {
-        guard let style else { return .paragraph }
-        if !style.textLists.isEmpty { return .inOnePiece }
-        let isSeen = style.paragraphSpacing > 0 || style.paragraphSpacingBefore > 0 || style.firstLineHeadIndent != style.headIndent
-        return isSeen ? .line : .paragraph
     }
 
     private static func run(_ attributes: [NSAttributedString.Key: Any]) -> DraftText {

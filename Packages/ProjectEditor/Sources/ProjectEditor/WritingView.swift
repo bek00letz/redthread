@@ -215,6 +215,18 @@ class WritingView: CheckedView {
         return true
     }
 
+    /// macOS knows no command for ⇧Return and takes it for Return. Whoever holds Shift wants a new line in the same
+    /// paragraph, as in every app for writing. What is still being composed gets the key first.
+    override func keyDown(with event: NSEvent) {
+        let held = event.modifierFlags.intersection([.shift, .control, .option, .command])
+        let isReturn = event.specialKey == .carriageReturn || event.specialKey == .enter
+        if isReturn, held == .shift, !hasMarkedText() { insertLineBreak(nil) } else { super.keyDown(with: event) }
+    }
+
+    override func insertLineBreak(_ sender: Any?) {
+        insertText("\u{2028}", replacementRange: NSRange(location: NSNotFound, length: 0))
+    }
+
     override func insertNewline(_ sender: Any?) { owner?.insertParagraphBreak() }
     override func insertNewlineIgnoringFieldEditor(_ sender: Any?) { owner?.insertParagraphBreak() }
     override func insertParagraphSeparator(_ sender: Any?) { owner?.insertParagraphBreak() }

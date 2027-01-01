@@ -156,7 +156,7 @@ extension WordReport {
         // Changed when a Word file comes in.
         case trackedInsertions, trackedMoves, trackedFormatting, endnotes, noteMarks, fields, internalLinks
         case pictureLinks, croppedPictures, listNumbers, headingNumbers, highlights, colours, capitals, alignment
-        case indentedQuotes, dropCaps, symbols, titleFormatting, titleElements, pageBreaks, blankLines, brokenLines, appearance
+        case indentedQuotes, dropCaps, symbols, titleFormatting, titleElements, pageBreaks, blankLines, appearance
         case insertedFiles
         // Changed when a Fountain file comes in.
         case dualDialogue, lyrics
@@ -186,7 +186,7 @@ extension WordReport {
             case .trackedInsertions, .trackedMoves, .trackedFormatting, .endnotes, .noteMarks, .fields,
                  .internalLinks, .pictureLinks, .croppedPictures, .listNumbers, .headingNumbers, .highlights,
                  .colours, .capitals, .alignment, .indentedQuotes, .dropCaps, .symbols, .titleFormatting,
-                 .titleElements, .pageBreaks, .blankLines, .brokenLines, .appearance, .insertedFiles, .notCompared, .nestedNotes, .convertedPictures,
+                 .titleElements, .pageBreaks, .blankLines, .appearance, .insertedFiles, .notCompared, .nestedNotes, .convertedPictures,
                  .pictureDetails, .clashingStyles, .textKinds, .headingLevels, .dualDialogue, .lyrics, .guessedLetters, .looksWithoutPlace, .linesWithoutName:
                 .changed
             case .sections, .sceneBreaks, .paragraphs, .headings, .emphasis, .otherMarks, .quotes, .lineBreaks, .notes, .pictures, .captions,
@@ -264,7 +264,6 @@ extension WordReport {
             case .titleElements: ("1 picture or note in a title moved to a paragraph below it.", "# pictures or notes in titles moved to paragraphs below them.")
             case .pageBreaks: ("1 page break was left out. Pages are laid out later.", "# page breaks were left out. Pages are laid out later.")
             case .blankLines: ("1 blank line used for spacing was left out.", "# blank lines used for spacing were left out.")
-            case .brokenLines: ("1 line break became a new paragraph. In the document the two look the same.", "# line breaks became new paragraphs. In the document the two look the same.")
             case .appearance: ("1 paragraph had its own fonts, sizes or spacing. It follows the design of the book now.", "# paragraphs had their own fonts, sizes or spacing. They follow the design of the book now.")
             case .insertedFiles: ("1 file inside the document became part of its text.", "# files inside the document became part of its text.")
             case .dualDialogue: ("1 speech stood beside another. It follows it now.", "# speeches stood beside others. They follow them now.")

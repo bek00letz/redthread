@@ -307,17 +307,16 @@ final class BodyReader {
         finish(paragraph, format: format, own: own, isRule: line.isRule, in: flow)
     }
 
-    /// Settles a paragraph, or several where its lines look like some, and puts them where they belong.
+    /// Settles a paragraph and the empty lines in it, and puts them where they belong.
     private func finish(_ paragraph: DraftParagraph, format: ParagraphFormat, own: ParagraphFormat, isRule: Bool, in flow: Flow) {
-        let isOrdinary = paragraph.role == .plain && format.isListItem != true && !format.isSetIn
-        // Files made here say exactly what is a line and what a paragraph. A note is small and stays as it is.
+        var paragraph = paragraph
+        paragraph.isOnePiece = paragraph.role != .plain || format.isListItem == true || format.isSetIn
+        // Files made here say exactly what they mean. A note is small and stays as it is.
         let isWhole = styles.isOurs || flow !== body || paragraph.role == .caption
-        let pieces = isWhole ? [paragraph] : paragraph.cut(!isOrdinary ? .inOnePiece : format.showsParagraphs ? .line : .paragraph)
+        let pieces = isWhole ? [paragraph] : paragraph.withEmptyLinesApart
         var own = own
         if pieces.count > 1 { own.hasLineBelow = false }
-        for (index, piece) in pieces.enumerated() {
-            if index > 0, !piece.isBlank, !pieces[index - 1].isBlank { report.add(.brokenLines, at: place) }
-            var piece = piece
+        for var piece in pieces {
             describe(&piece, format: format, own: own, isRule: isRule && pieces.count == 1)
             append(piece, to: flow)
         }

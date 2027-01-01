@@ -4,8 +4,8 @@ import ProjectModel
 import Testing
 @testable import WordFiles
 
-/// What looks the same in Pages or Word looks the same here, whichever way the text comes in. All of it was invented.
-@Suite("As it looked where it was written")
+/// What somebody wrote in Pages or Word arrives as they meant it, whichever way it comes in. All of it was invented.
+@Suite("As it was written")
 struct AsInPagesTests {
     /// The words in italics, in order.
     static func italics(_ inlines: some Sequence<Inline>) -> [String] {
@@ -48,10 +48,10 @@ struct AsInPagesTests {
         #expect(try Self.italics(HandMadeFile("<w:p>" + r("The lamp.", Self.font(name)) + "</w:p>")).isEmpty)
     }
 
-    static func rich(_ pieces: [(String, String)], paragraph: NSParagraphStyle? = nil) throws -> Data {
+    static func rich(_ pieces: [(String, String)]) throws -> Data {
         let text = NSMutableAttributedString()
         for (words, font) in pieces {
-            text.append(NSAttributedString(string: words, attributes: [.font: try #require(NSFont(name: font, size: 12)), .paragraphStyle: paragraph ?? .default]))
+            text.append(NSAttributedString(string: words, attributes: [.font: try #require(NSFont(name: font, size: 12))]))
         }
         return try #require(text.rtf(from: NSRange(location: 0, length: text.length)))
     }
@@ -83,32 +83,28 @@ struct AsInPagesTests {
             + p("") + p("Nobody had told the ferryman.") + p("") + p("He rowed all the same.")
     }
 
-    @Test("Return and ⇧Return look the same there, so they are the same here")
-    func sameLines() throws {
-        let typed = try HandMadeFile(Self.groups(p("The door was shut.") + p("She knocked twice.") + p("Nobody came."))).imported()
-        let mixed = try HandMadeFile(Self.groups("<w:p>" + r("The door was shut.") + Self.lineBreak + r("She knocked twice.") + "</w:p>" + p("Nobody came."))).imported()
-        #expect(mixed.project.sceneTexts == typed.project.sceneTexts)
-        #expect(mixed.project.sceneTexts.flatMap { $0 }.contains("She knocked twice."))
-        #expect(mixed.report.count(.brokenLines) == 1 && mixed.report.count(.lineBreaks) == 0)
+    @Test("⇧Return stays a line in its paragraph and Return makes a new one, whatever paragraphs look like", arguments: [
+        "", "<w:spacing w:before=\"0\" w:after=\"0\"/><w:contextualSpacing/>", "<w:spacing w:after=\"160\"/>", "<w:ind w:firstLine=\"432\"/>",
+    ])
+    func linesStay(_ look: String) throws {
+        let mixed = "<w:p><w:pPr>\(look)</w:pPr>" + r("The door was shut.") + Self.lineBreak + r("She knocked twice.") + "</w:p>" + p("Nobody came.")
+        let result = try HandMadeFile(Self.groups(mixed)).imported()
+        let texts = result.project.sceneTexts.flatMap { $0 }
+        #expect(texts.contains("The door was shut.\u{2028}She knocked twice.") && texts.contains("Nobody came."))
+        #expect(result.report.count(.lineBreaks) == 1)
     }
 
-    @Test("where a new paragraph looks different from a new line, a line stays a line", arguments: [
-        "<w:spacing w:after=\"160\"/>", "<w:spacing w:before=\"120\"/>", "<w:ind w:firstLine=\"432\"/>", "<w:ind w:left=\"432\" w:hanging=\"432\"/>",
-    ])
-    func differentLines(_ look: String) throws {
-        let line = "<w:p><w:pPr>\(look)</w:pPr>" + r("The door was shut.") + Self.lineBreak + r("She knocked twice.") + "</w:p>"
-        let result = try HandMadeFile(line).imported()
-        #expect(result.project.sceneTexts == [["The door was shut.\u{2028}She knocked twice."]])
-        #expect(result.report.count(.lineBreaks) == 1)
-        // Word's own way of saying that paragraphs of one style stand close together.
-        let close = look.contains("w:spacing") ? "<w:contextualSpacing/>" : ""
-        if !close.isEmpty {
-            #expect(try HandMadeFile(line.replacingOccurrences(of: "</w:pPr>", with: close + "</w:pPr>")).read().paragraphs.count == 2)
-        }
-        // From the style, or from what the file says about every paragraph.
-        var styled = HandMadeFile("<w:p>" + r("The door was shut.") + Self.lineBreak + r("She knocked twice.") + "</w:p>")
-        styled.styles = "<w:docDefaults><w:pPrDefault><w:pPr>\(look)</w:pPr></w:pPrDefault></w:docDefaults>" + "<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style>"
-        #expect(try styled.imported().project.sceneTexts == result.project.sceneTexts)
+    @Test("a line goes out to Word and rich text as a line, and comes back as one")
+    func linesGoOut() throws {
+        let line = "The door \\u8232 was shut.\u{2028}She knocked twice."
+        let project = try HandMadeFile("<w:p>" + r("The door \\u8232 was shut.") + Self.lineBreak + r("She knocked twice.") + "</w:p>" + p("Nobody came.")).imported().project
+        let data = try WordExport.make(from: project) { _ in Data() }.data
+        let xml = String(decoding: try #require(try ZipReader(data, limits: .standard).read("word/document.xml", limit: 1 << 20)), as: UTF8.self)
+        #expect(xml.contains("was shut.</w:t><w:br/><w:t xml:space=\"preserve\">She knocked"))
+        #expect(try WordManuscript.read(data).paragraphs.map(\.text).suffix(2) == [line, "Nobody came."])
+        let rich = try #require(PastedText.richText(from: NSAttributedString(string: line + "\nNobody came.")))
+        #expect(String(decoding: rich, as: UTF8.self).contains("\\line "))
+        #expect(PastedText.richText(rich)?.fragment.lines.map(\.inlines.plainWords) == [line, "Nobody came."])
     }
 
     /// The paragraph before the empty line that stayed: in quotation marks, with a dash, in another language.
@@ -142,23 +138,23 @@ struct AsInPagesTests {
             + Self.lineBreak + r("Der Steg", "<w:lang w:val=\"de-DE\"/>") + "<w:r><w:footnoteReference w:id=\"1\"/></w:r>" + Self.lineBreak + "</w:p>" + p("Nobody came."))
         file.notes = "<w:footnote w:id=\"1\"><w:p>" + r("A jetty.") + Self.lineBreak + r("Long gone.") + "</w:p></w:footnote>"
         let drafts = try file.read().drafts
-        #expect(drafts.map(\.block.plain) == ["The lantern", "Der Steg", "", "Nobody came."])
-        #expect(drafts.map(\.startsPage) == [true, false, false, false] && !drafts.contains(where: \.isRule))
-        #expect(drafts[0].block.inlines == [.text(DraftText(text: "The ", styles: [.strong], language: drafts[3].block.language)),
-                                            .text(DraftText(text: "lantern", styles: [.strong, .emphasis], language: drafts[3].block.language))])
-        guard case .text(let german)? = drafts[1].block.inlines.first, case .note(let note)? = drafts[1].block.inlines.last else { return #expect(Bool(false)) }
-        #expect(german.language != drafts[3].block.language && german.language != nil)
+        #expect(drafts.map(\.block.plain) == ["The lantern\u{2028}Der Steg", "", "Nobody came."])
+        #expect(drafts.map(\.startsPage) == [true, false, false] && !drafts.contains(where: \.isRule))
+        let usual = drafts[2].block.language
+        #expect(drafts[0].block.inlines.prefix(2) == [.text(DraftText(text: "The ", styles: [.strong], language: usual)),
+                                                      .text(DraftText(text: "lantern", styles: [.strong, .emphasis], language: usual))])
+        guard case .note(let note)? = drafts[0].block.inlines.last, case .text(let german)? = drafts[0].block.inlines.dropLast().last else { return #expect(Bool(false)) }
+        #expect(german.text.hasSuffix("Der Steg") && german.language != usual && german.language != nil)
         #expect(note.map(\.plain) == ["A jetty.\u{2028}Long gone."])
     }
 
     @Test("the same lines pasted as rich text")
     func linesPasted() throws {
-        let words = "The door was shut.\u{2028}She knocked twice.\nNobody came.\u{2028}\n«– Лодка ушла.»\n\nIlse left."
-        let plain = try #require(PastedText.richText(Self.rich([(words, "HelveticaNeue")])))
-        #expect(plain.fragment.lines.map(\.inlines.plainWords) == ["The door was shut.", "She knocked twice.", "Nobody came.", "", "«– Лодка ушла.»", "", "Ilse left."])
-        let spaced = NSMutableParagraphStyle()
-        spaced.paragraphSpacing = 8
-        let other = try #require(PastedText.richText(Self.rich([(words, "HelveticaNeue")], paragraph: spaced)))
-        #expect(other.fragment.lines.map(\.inlines.plainWords) == ["The door was shut.\u{2028}She knocked twice.", "Nobody came.", "", "«– Лодка ушла.»", "", "Ilse left."])
+        let words = "The door was shut.\u{2028}She knocked twice.\nNobody came.\u{2028}\n«– Лодка ушла.»\n\nIlse left.\u{2028}\u{2028}Then nothing."
+        let text = try #require(PastedText.richText(Self.rich([(words, "HelveticaNeue")])))
+        let lines = ["The door was shut.\u{2028}She knocked twice.", "Nobody came.", "", "«– Лодка ушла.»", "", "Ilse left.", "", "Then nothing."]
+        #expect(text.fragment.lines.map(\.inlines.plainWords) == lines)
+        let page = "<p>The door was shut.<br>She knocked twice.</p><p>Ilse left.<br><br>Then nothing.</p>"
+        #expect(PastedText.webPage(Data(page.utf8))?.fragment.lines.map(\.inlines.plainWords) == [lines[0], "Ilse left.", "", "Then nothing."])
     }
 }
