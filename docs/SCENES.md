@@ -100,12 +100,12 @@ It can be tried: "Board" in the sidebar, and "Scenes" in the switch at its top. 
 - **One narrator for the book,** unless the book speaks against it. Chapters told by "she" don't matter. Against it speak a title with a name or a role, as in "told by the doctor", the heading of a letter or a diary, and a narrator who is somebody else in another chapter. Then each stands apart, and after an interruption it goes back to the first one.
 - **The book may say who it is:** by a title, by "My name is Ilse", or because somebody is spoken to by name again and again where the "I" answers. For that they have to be answered for at least twice, three times as often as anybody else, and never be named as somebody else in those chapters.
 - **All that is said of the "I" belongs to one person,** in every chapter they tell.
-- **The author has the last word,** on the card: "This is…", "Somebody else is the narrator…" and "Somebody else tells Chapter 16". The last is there when they work in that chapter. Nothing of it is ever asked. FORMAT.md says how the answers are kept (`told-by`, `told-apart`) and what becomes of them when chapters are split, joined, moved or deleted.
+- **The author has the last word,** on the card: "This is…", "Somebody else is the narrator…" and "Somebody else tells Chapter 16". The last is there when they work in that chapter. Or on the chapter: "Told by" in its menu in the sidebar, which is about that chapter only and may come before its text. Then no number of "I" is needed, and the first one is theirs. Nothing of it is ever asked. FORMAT.md says how the answers are kept (`told-by`, `told-apart`) and what becomes of them when chapters are split, joined, moved or deleted.
 - **"I" is never a name.** It is in no entity, so renaming can't reach it.
 
 Tried on two novels told by "I". In *Treasure Island* Jim Hawkins is found as the one who tells 31 chapters, and somebody without a name tells chapters 16 to 18, as the titles say. In *Dracula* seven people tell, and of 29 parts nobody is claimed to.
 
-**Not there yet:** saying it of a single scene, which the format already allows. "We" as a narrator.
+**Not there yet:** whose eyes a chapter told by "she" sees through, which is another question than who tells it. Saying it of a single scene, which the format already allows. "We" as a narrator.
 
 ## Following somebody on their card
 
@@ -113,6 +113,5 @@ Tried on two novels told by "I". In *Treasure Island* Jim Hawkins is found as th
 
 **Left to do:**
 
-- Run the full suites of ProjectCore, ProjectSession, StoryMemory, StoryFacts, StoryReading, Renaming, ScenesBoard, PeopleBoard and AskMe once more.
 - The check with older builds and the window tests run on GitHub. The window tests for the narrator, for who tells a chapter and for the scenes on a card are built but have never run.
 - "Her father" brings nobody into a scene yet.
