@@ -91,7 +91,10 @@ public final class Models {
     /// No more of a book goes to a service, or of any book. False if that couldn't be noted.
     func takeBack(_ book: Book.ID?, _ address: ServiceAddress) async -> Bool {
         guard (try? await helper.send(.takeBack(book: book, address))) == .done else { return false }
-        changeBooks { books in for id in books.keys where book == nil || id == book { books[id]?.yeses.remove(address) } }
+        changeBooks { books in for id in books.keys where book == nil || id == book {
+            books[id]?.yeses.remove(address)
+            books[id]?.jobs?[address] = nil
+        } }
         return true
     }
 
@@ -104,8 +107,21 @@ public final class Models {
     // MARK: Books
 
     /// The yes itself stands with the helper. This only knows that there was one, so that the author can be told if it got lost.
-    func remember(_ book: Book, _ address: ServiceAddress) {
-        changeBooks { $0[book.id] = KnownBook(title: book.title, form: book.form.name.string, yeses: ($0[book.id]?.yeses ?? []).union([address])) }
+    /// - Parameter jobs: what they know that it is for.
+    func remember(_ book: Book, _ address: ServiceAddress, for jobs: [Job]) {
+        changeBooks { books in
+            var known = books[book.id] ?? KnownBook(title: book.title, form: book.form.name.string, yeses: [])
+            known.jobs = (known.jobs ?? [:]).merging([address: known.agreed(address).union(jobs)]) { $1 }
+            (known.title, known.form) = (book.title, book.form.name.string)
+            known.yeses.insert(address)
+            books[book.id] = known
+        }
+    }
+
+    /// Jobs that came after the yes. It said what the text goes for, so the author is told.
+    func new(_ jobs: [Job], _ book: Book, _ address: ServiceAddress) -> [Job] {
+        let agreed = books[book.id]?.agreed(address) ?? KnownBook.first
+        return jobs.filter { !agreed.contains($0) }
     }
 
     /// The name of a book the author renamed since. Books that were never sent aren't written down.
@@ -129,7 +145,9 @@ public final class Models {
 
     /// Who reads this book now.
     /// - Parameter book: its identity, asked before every question. An open book can become another one, such as by "Save as".
-    public func readingModel(for book: @escaping @Sendable () -> Book.ID) -> ReadingModel { ReadingModel(names: part(.names, book), ties: part(.ties, book)) }
+    public func readingModel(for book: @escaping @Sendable () -> Book.ID) -> ReadingModel {
+        ReadingModel(Dictionary(uniqueKeysWithValues: Job.allCases.compactMap { job in part(job, book).map { (job, $0) } }))
+    }
 
     private func part(_ job: Job, _ book: @escaping @Sendable () -> Book.ID) -> ReadingModel? {
         switch choices.doing(job) {
@@ -140,7 +158,7 @@ public final class Models {
             let model = OnlineModel(added.card, at: added.service, for: job.rawValue, of: book, helper: helper, keys: keys, state: state)
             let line = lines[id] ?? ModelLine()
             lines[id] = line
-            return ReadingModel(SharedModel(model, line: line), asksForTies: job == .ties, waitsForAuthor: true)
+            return ReadingModel(SharedModel(model, line: line), for: [job], waitsForAuthor: true)
         }
     }
 
@@ -176,6 +194,12 @@ struct KnownBook: Codable, Equatable {
     var title: String
     var form: String
     var yeses: Set<ServiceAddress>
+    /// What each yes was for, as the author was told. Nil in notes of builds that had only the first two.
+    var jobs: [ServiceAddress: Set<Job>]?
+
+    static let first: Set<Job> = [.names, .ties]
+    /// Nobody had to be told of these two apart, and one yes was for both.
+    func agreed(_ address: ServiceAddress) -> Set<Job> { Self.first.union(yeses.contains(address) ? jobs?[address] ?? [] : []) }
 }
 
 /// Why nothing is asked, where the reading is.

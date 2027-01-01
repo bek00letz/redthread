@@ -202,6 +202,9 @@ extension FactLanguage {
                 list("carried carries", "?belongings"), list("kept keeps", "?work belongings"), list("slept sleeps", "?home"),
                 list("collected collects smoked smokes", "?habits")
             ),
+            // Whoever does one of these does nothing to anybody else.
+            "posture": list("stood stands sat sits lay lies leaned leant leans knelt kneels crouched crouches stooped stoops waited waits paused pauses"),
+            "built": list("built"),
             "came": list("came comes come"), "grew": list("grew grown"), "up": list("up"),
             "living": list("living"),
             "for": list("for"),

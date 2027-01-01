@@ -1,4 +1,5 @@
 import Foundation
+import LanguageModels
 import PracticeFacts
 import ProjectModel
 import StoryFacts
@@ -29,6 +30,32 @@ struct ScoreTests {
         if let path = ProcessInfo.processInfo.environment["FACT_SCORES"], !path.isEmpty {
             try report.write(toFile: path, atomically: true, encoding: .utf8)
         }
+    }
+
+    /// Says what a careful reader marked, and who it is with the first words that name them. So this shows how much the checks let
+    /// through of what is right, and not how good a model is.
+    private struct CarefulReader: FactSuggester {
+        let text: PracticeText
+        let fingerprint = "careful", room = 100_000
+        func facts(in question: FactQuestion) async throws -> [SaidFact] {
+            text.marks.compactMap { mark in
+                guard let names = text.names.first(where: { $0.who == mark.who })?.names,
+                      let name = (question.people + question.places).first(where: { !Set($0).isDisjoint(with: names) })?.first else { return nil }
+                return SaidFact(name, mark.kind, quote: mark.words, shownBy: name)
+            }
+        }
+    }
+
+    @Test(arguments: stories) func whatACarefulReaderFindsGetsThrough(_ name: String) async throws {
+        let text = try PracticeText.story(name), record = await text.record(), reader = FactReader(sorter: nil, facts: CarefulReader(text: text))
+        let alone = await reader.read(text.project, record: record), before = Score(text, record, alone, isReadWhole: true)
+        var cache = alone.saidFacts
+        for open in alone.openFacts { cache.keep(try await reader.ask(open), about: open) }
+        let after = Score(text, record, await reader.read(text.project, record: record, saidFacts: cache), isReadWhole: true)
+        #expect(after.falseAlarms.isEmpty && after.owners.wrong.isEmpty)
+        // Where the book doesn't show who speaks, it is somebody's word and nobody knows whose.
+        #expect(after.facts.wrong.count * 10 <= after.facts.right, "\(after.facts.wrong)")
+        #expect(after.facts.right * 10 >= (after.facts.right + after.facts.asked + after.facts.missing.count) * 8 && after.facts.right > before.facts.right * 3 / 2, "\(after.facts.missing)")
     }
 
     @Test func trickSentences() async throws {

@@ -97,18 +97,7 @@ struct ParagraphFormat {
     var indentEnd: Int?
     var isDropCap = false
     var hasLineBelow = false
-    var hasGapBefore: Bool?
-    var hasGapAfter: Bool?
-    /// No gap between paragraphs of the same style, whatever else is said.
-    var ignoresGaps: Bool?
-    /// The first line begins further in or out than the others.
-    var hasOwnFirstLine: Bool?
     var hasOwnLook = false
-
-    /// Whether anyone can see where a paragraph ends and the next one begins, other than by the line ending there.
-    var showsParagraphs: Bool {
-        hasOwnFirstLine == true || ignoresGaps != true && (hasGapBefore == true || hasGapAfter == true)
-    }
 
     init() {}
 
@@ -123,16 +112,10 @@ struct ParagraphFormat {
             case "w:ind":
                 indentStart = (node["w:start"] ?? node["w:left"]).flatMap { Int($0) }
                 indentEnd = (node["w:end"] ?? node["w:right"]).flatMap { Int($0) }
-                hasOwnFirstLine = Self.isAnything(node, ["w:firstLine", "w:hanging", "w:firstLineChars", "w:hangingChars"])
                 hasOwnLook = true
-            case "w:spacing":
-                hasGapBefore = Self.isAnything(node, ["w:before", "w:beforeLines", "w:beforeAutospacing"])
-                hasGapAfter = Self.isAnything(node, ["w:after", "w:afterLines", "w:afterAutospacing"])
-                hasOwnLook = true
-            case "w:contextualSpacing": ignoresGaps = node.isOn
             case "w:framePr": isDropCap = node["w:dropCap"].map { $0 != "none" } ?? false
             case "w:pBdr": hasLineBelow = node.children.contains { $0["w:val"] != "nil" && $0["w:val"] != "none" }
-            case "w:shd", "w:tabs": hasOwnLook = true
+            case "w:spacing", "w:shd", "w:tabs": hasOwnLook = true
             default: break
             }
         }
@@ -140,12 +123,6 @@ struct ParagraphFormat {
 
     /// Set in from both sides, which is how a quote looks.
     var isSetIn: Bool { (indentStart ?? 0) >= 360 && (indentEnd ?? 0) >= 360 }
-
-    /// Nil if none of them is there.
-    private static func isAnything(_ node: XMLNode, _ names: [String]) -> Bool? {
-        let values = names.compactMap { node[$0] }
-        return values.isEmpty ? nil : values.contains { !["0", "false", "off"].contains($0) }
-    }
 
     func over(_ base: ParagraphFormat) -> ParagraphFormat {
         var result = self
@@ -155,10 +132,6 @@ struct ParagraphFormat {
         result.alignment = alignment ?? base.alignment
         result.indentStart = indentStart ?? base.indentStart
         result.indentEnd = indentEnd ?? base.indentEnd
-        result.hasGapBefore = hasGapBefore ?? base.hasGapBefore
-        result.hasGapAfter = hasGapAfter ?? base.hasGapAfter
-        result.ignoresGaps = ignoresGaps ?? base.ignoresGaps
-        result.hasOwnFirstLine = hasOwnFirstLine ?? base.hasOwnFirstLine
         return result
     }
 }

@@ -121,6 +121,9 @@ struct StyleTests {
             eventNumber: 0, clickCount: 1, pressure: 1
         ))
         #expect(bench.editor.textView(bench.page, menu: menu, for: event, at: 0)?.items.map(\.title) == ["Cut", "Paste", "", "Ours", "Font"])
+        bench.editor.firstMenuItems = { [NSMenuItem(title: "First", action: nil, keyEquivalent: "")] }
+        bench.editor.pageMenuItems = { [] }
+        #expect(bench.editor.textView(bench.page, menu: menu, for: event, at: 0)?.items.map(\.title) == ["First", "", "Cut", "Paste", "", "Ours", "Font"])
     }
 
     @Test("Every style of every form has a sample that fits in a list")

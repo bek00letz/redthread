@@ -246,6 +246,9 @@ final class ProjectWindowController: NSWindowController {
                 }
             }
         case .stopPages: stopPages(nil)
+        case .openCard(let id):
+            dismiss(message)
+            split.goToCard(of: id)
         case .showInFinder(let url): NSWorkspace.shared.activateFileViewerSelecting([url])
         case nil: break
         }

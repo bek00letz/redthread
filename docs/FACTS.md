@@ -2,7 +2,7 @@
 
 Status: finds what the book says about its people and places, two facts that don't fit, and every passage that speaks of a fact. No interface yet. The code is in `Packages/StoryFacts`. Rules for the app are marked **App**.
 
-It finds between a quarter and a half of what a careful reader would. What it shows is mostly right, and it never says that anything is missing from the book.
+The rules alone find between a quarter and a half of what a careful reader would. A model that reads whole chapters can add to that, if the author wants one. What it shows is mostly right, and it never says that anything is missing from the book.
 
 ## How it reads
 
@@ -27,11 +27,33 @@ reading.echoes(of: fact)            // every passage that speaks of it
 
 `Packages/StoryReading` keeps the cache on this Mac and the last reading in memory ([READING.md](READING.md)).
 
-### Why the model doesn't suggest the facts
+### Why Apple's model doesn't suggest the facts
 
 That was the first plan. Asked to list what a passage says about its people, Apple's model gave most facts to the wrong person or the wrong sentence, repeated itself, listed events as facts, and found almost nothing about places. Checking its words against the book doesn't help when the words are there and the person is wrong. It is good at one small thing: saying what kind of thing a short phrase is. So that is all it does, and it can't invent anything, because no word of its own is ever shown. A reader that concludes something is another matter, and [has its own rules](#what-another-reader-concludes).
 
-The price is that only sentences built in ways the rules know are read.
+The price is that only sentences built in ways the rules know are read. So another model can be asked, one that was tried and is good enough.
+
+### What a model that reads whole chapters finds
+
+`FactAsker` gives it a chapter, the people and the places named there, and the kinds from `KindRow`, all but ties, which are [a question of their own](#who-is-what-to-whom). It answers in lines: name, kind, words, and who it is if the sentence doesn't say. Then plain code decides (`SaidFactCache.keep`, `FactReader.add`):
+
+- **The words have to be in the text,** the name on the list, and the kind one that people or places have.
+- **"He", "she" and "I" are somebody only if the book shows who:** the model has to copy other words of the passage that have the name in them. Without these the line is dropped.
+- **It goes the same way as everything `ReadFacts` hands in.** Whether the story says it or somebody in it, and whether it was already past, comes from the rules. What is dreamed, asked, supposed or denied is left out, also where the model leaves out the "not".
+- **What both found is one fact,** and it is the rules'. Where the rules ask whose it is, or know only "I", the model's answer settles it, unless the author said that it isn't theirs. Where the rules are sure that it is somebody else's, the model is wrong.
+- **Never more than likely.** Two that don't fit are found with the same tables, and "misread" and corrections hold for every model.
+- **The age** has no kind here. `StoryTime` reads it. How old somebody looks is looks.
+
+A chapter is cut, kept and asked about again exactly as for ties (`BookPart`). The answers on this Mac hold names, kinds and fingerprints, and no words of the book.
+
+**Measured only with a reader that is always right,** because no model may be asked here. It says what is marked in the practice stories, which shows what the checks let through of what is right, and not how good a model is:
+
+| Story | Right, the rules alone | With the reader | Question | Missing |
+|---|--:|--:|--:|--:|
+| First | 35 | 66 | 2 | 9 |
+| Second | 21 | 65 | 4 | 10 |
+
+Nothing was given to the wrong person, and there was no false alarm. Missing are mostly ties, which it isn't asked for, and words whose speaker the book doesn't name.
 
 ## What a fact holds
 
@@ -122,6 +144,8 @@ No false alarm in either story (0 of 20 that only look like contradictions), nor
 
 **The second story is no longer unseen.** Its first score showed causes that were then fixed: a letter's "he" given to the woman it was written to, "he sang when he thought they were asleep" taken as a claim, "did not always know" losing its "not", and "small and dark, with grey eyes" read only halfway. The rules changed again after trying some seventy single sentences, and once more after a second agent tried a hundred others. What that agent found is now in the single sentences. The last change moved no number in the tables, and nothing was tuned to the second story again.
 
+**Two more kinds of sentences** are read since the first chapter of a real book: several describing words with commas ("her narrow, freckled, slightly crooked face"), and what a sentence about one person ends with ("He stood there for a while; a short, broad man"). The second only after a verb that does nothing to anybody, such as "stood" or "waited", and with nobody else in the sentence. No number in the tables moved, and in *Pride and Prejudice* the same 118 facts and questions came out as before.
+
 **Both planted pairs in the second story are still missed.** In one the brown eyes belong to a "she" who may be either of two women, so it is a question. The other needs counting: two fingers missing on one hand, three left on the other.
 
 **What got past the checks and is shown as a fact:**
@@ -171,7 +195,7 @@ In a script the model gets each cue as "Mara:", so it knows who says the lines b
 
 A chapter too long for the model is read in parts that overlap by up to three paragraphs. Where a part ends follows from the words, so after a change only the parts around it are asked again. The answers are kept on this Mac by fingerprint, without a sentence.
 
-**No model is asked yet.** Apple's isn't until somebody has measured it (`ReadingModel(_:asksForTies:)`).
+**Apple's model isn't asked** until somebody has measured it (`Job.canBeApples`). One the author added is asked if it passed the try-out.
 
 **Measured** with `Tools/WhoIsWho/ties.py`, the rules alone. Both novels had been seen before.
 
@@ -189,7 +213,7 @@ A chapter too long for the model is read in parts that overlap by up to three pa
 
 ## What another reader concludes
 
-`ReadFacts` is where somebody else who read the book hands in what they found: facts, with or without a conclusion, and pairs that can't both be true. `BookReader` takes one as `source`. **Nothing is connected to it yet, and nothing here knows what it will be.** It is asked at every reading and must answer at once, with what it knows already.
+`ReadFacts` is where somebody else who read the book hands in what they found: facts, with or without a conclusion, and pairs that can't both be true. `BookReader` takes one as `source`. Nothing is connected to that yet. It is asked at every reading and must answer at once, with what it knows already. What a model says about whole chapters goes the same way, without a conclusion.
 
 - **Every word is looked up in the book.** If the quoted words aren't there, there is no fact. Whether the story says it or somebody in it is found out here as well, and what is only dreamed, asked or supposed is left out.
 - **Two conclusions from one sentence are two facts. The same conclusion from two sentences is one row** with two places, also if the two were sorted under different kinds. The first one's kind counts. "Short" and "small" are two conclusions: nobody here knows that they mean the same.

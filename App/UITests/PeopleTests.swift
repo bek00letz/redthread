@@ -235,6 +235,90 @@ final class PeopleTests: AppTestCase {
         assertComes(list, "The keyboard was back in the card")
     }
 
+    // MARK: From the page to a card, and writing on it
+
+    private var head: XCUIElement { window.descendants(matching: .any)["InYourHead"].firstMatch }
+    private var line: XCUIElement { head.buttons["WriteNote"].firstMatch }
+    private func note(_ words: String) -> XCUIElement { head.buttons.matching(NSPredicate(format: "label == %@", words)).firstMatch }
+
+    func testWritingOnACard() {
+        launch("write on a card", cast)
+        let before = text
+        open("Tobin")
+        assertComes(line, "The line to write on")
+        line.click()
+        app.typeText("Afraid of gulls")
+        app.typeKey(.escape, modifierFlags: [])
+        assertComes(note("Afraid of gulls"), "The note")
+        XCTAssertTrue(card.exists && line.exists, "Escape ended more than the note")
+        // Another one, that stays empty.
+        line.click()
+        app.typeKey(.escape, modifierFlags: [])
+        wait("An empty one leaves nothing behind") { self.head.buttons.count == 2 }
+        // The note that is there is written on in its place, and a click elsewhere ends it.
+        note("Afraid of gulls").click()
+        app.typeText(", and of salt")
+        window.staticTexts.matching(NSPredicate(format: "value == 'Tobin'")).firstMatch.click()
+        assertComes(note("Afraid of gulls, and of salt"), "The longer note")
+        XCTAssertEqual(text, before, "A letter was written into the book")
+        choose("View", "Pinboard")
+        assertComes(window.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Note, Afraid of gulls, and of salt'")).firstMatch, "The same note on the pinboard")
+    }
+
+    func testTheCaretInANameLeadsToTheCard() {
+        launch("name to card", cast)
+        showList()
+        assertComes(row("Ilse", in: list), "The book is read")
+        app.typeKey(.escape, modifierFlags: [])
+        // The book begins with the name. Before it, the caret is in no name.
+        showList()
+        assertComes(list, "The list")
+        app.typeKey(.escape, modifierFlags: [])
+        for _ in 0..<2 { app.typeKey(.rightArrow, modifierFlags: []) }
+        showList()
+        assertComes(card, "The card")
+        XCTAssertTrue(window.staticTexts.matching(NSPredicate(format: "value == 'Ilse Brandt'")).firstMatch.exists, "It is somebody else's")
+        // The keyboard is in the card.
+        app.typeKey(.escape, modifierFlags: [])
+        assertComes(list, "The list")
+        app.typeKey(.escape, modifierFlags: [])
+        choose("View", "Show Ilse Brandt’s card")
+        assertComes(card, "The card again")
+    }
+
+    /// Right clicks on the page until what it met has this in its menu.
+    private func rightClickPage(until title: String) -> XCUIElement? {
+        for down in stride(from: 0.04, to: 0.4, by: 0.04) {
+            for right in [0.15, 0.25, 0.35, 0.5] {
+                page.coordinate(withNormalizedOffset: CGVector(dx: right, dy: down)).rightClick()
+                let item = app.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", title)).firstMatch
+                if item.waitForExistence(timeout: 0.5), item.isHittable { return item }
+                app.typeKey(.escape, modifierFlags: [])
+            }
+        }
+        return nil
+    }
+
+    func testARightClickLeadsToACardAndPutsWordsOnOne() throws {
+        launch("words to card", cast)
+        showList()
+        assertComes(row("Ilse", in: list), "The book is read")
+        app.typeKey(.escape, modifierFlags: [])
+        try XCTUnwrap(rightClickPage(until: "Show "), "No name was met").click()
+        assertComes(card, "The card of whoever was clicked")
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey("i", modifierFlags: [.command, .option])
+        assertGoes(card, "The panel")
+        try XCTUnwrap(rightClickPage(until: "Add to a card"), "No word was met").hover()
+        choose(inOpenMenu: "Tobin")
+        choose(inOpenMenu: "Belongings")
+        assertComes(window.buttons["Show the card"].firstMatch, "Where the words went")
+        XCTAssertFalse(card.exists || list.exists, "The panel opened by itself")
+        window.buttons["Show the card"].firstMatch.click()
+        assertComes(card, "The card")
+    }
+
     // MARK: Pictures
 
     private func pictures(_ name: String, _ look: [String: String]) {

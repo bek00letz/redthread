@@ -225,6 +225,12 @@ extension XMLDocument {
         ] { #expect(text.contains(line), "\(line)\n\(text)") }
     }
 
+    /// ⇧Return is no new paragraph, so it isn't one in an e-book either.
+    @Test func aLineIsNoParagraph() throws {
+        let text = try page { try $0.add("Low water", "One.", "The door was shut.\u{2028}She knocked twice.", "Nobody came.") }.text
+        #expect(text.contains("<p class=\"paragraph in\">The door was shut.<br/>She knocked twice.</p>\n<p class=\"paragraph in\">Nobody came.</p>"), "\(text)")
+    }
+
     @Test func wordsKeepTheirLooks() throws {
         let (text, _, report) = try page { book in
             func run(_ words: String, _ styles: Set<InlineStyle> = [], language: LanguageTag? = nil, link: ExactString? = nil) -> Inline {

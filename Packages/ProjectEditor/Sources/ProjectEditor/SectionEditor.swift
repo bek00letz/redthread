@@ -22,6 +22,8 @@ public final class SectionEditor: NSViewController, WritingViewOwner {
     public var onLeftBehind: (String) -> Void = { _ in }
     /// What the menu of a right click offers besides what every text has.
     public var pageMenuItems: () -> [NSMenuItem] = { [] }
+    /// What a right click is most likely for, above everything else in the menu.
+    public var firstMenuItems: () -> [NSMenuItem] = { [] }
     /// The app's own items for a picture that is right-clicked. One that was removed has none.
     public var pictureMenuItems: (AssetName) -> [NSMenuItem] = { _ in [] }
     /// Whether this is the page the author writes in. Two can stand side by side, and then only that one goes where Undo

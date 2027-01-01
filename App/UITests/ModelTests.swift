@@ -199,7 +199,7 @@ final class ModelTests: AppTestCase {
         wait("Names is in the menu") { item() != nil }
         item()?.hover()
         choose(inOpenMenu: NSPredicate(format: "title BEGINSWITH 'No model'"), "No model")
-        assertComes(words("Names by plain rules, ties by Lamp 2"), "Who does what now")
+        assertComes(words("Names by plain rules, ties and facts by Lamp 2"), "Who does what now")
     }
 
     func testAKeyThatIsWrongIsSaidAndAddsNothing() {

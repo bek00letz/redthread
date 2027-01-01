@@ -113,7 +113,7 @@ public struct ModelsSettings: View {
             Rows {
                 ForEach(models.choices.added) { model in
                     HStack(spacing: 12) {
-                        TwoLines(title: model.name, below: model.isGoodForTies ? model.service.name : "\(model.service.name) · Not good enough for ties", lines: 2)
+                        TwoLines(title: model.name, below: model.isGoodForChapters ? model.service.name : "\(model.service.name) · Good for names only", lines: 2)
                         Spacer(minLength: 8)
                         Menu {
                             Button("Use another key…") { open { Adding(models, newKeyFor: model, onDone: $0) } }
@@ -203,7 +203,7 @@ struct JobPicker: View {
             Divider()
             if job.canBeApples, models.hasApple { Text("Apple’s model").tag(ModelChoice?.some(.apple)) }
             ForEach(models.choices.added) { model in
-                Text(job == .ties && !model.isGoodForTies ? "\(model.name) (not good enough)" : model.name).tag(ModelChoice?.some(.added(model.id)))
+                Text(!model.isGood(for: job) ? "\(model.name) (not good enough)" : model.name).tag(ModelChoice?.some(.added(model.id)))
             }
             Text("No model").tag(ModelChoice?.some(.nobody))
         }

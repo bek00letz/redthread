@@ -213,8 +213,8 @@ final class RenameController {
 extension ProjectSplitController {
     /// Whose name the author chose: the words selected on the page or the caret in them, or else the card that is open.
     var nameToChange: ItemID? {
-        guard session.isEditable, let reader = inspector.people.reader else { return nil }
-        if let selection = editor?.selection, isOnPage(view.window?.firstResponder as? NSView), let found = reader.name(at: selection) { return found }
+        guard session.isEditable else { return nil }
+        if let selection = editor?.selection, isOnPage(view.window?.firstResponder as? NSView), let found = inspector.people.name(at: selection) { return found }
         return isInspectorShown && inspector.page == .people ? inspector.people.openName : nil
     }
 

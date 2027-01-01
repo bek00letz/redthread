@@ -28,12 +28,18 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
     public var onLeftBehind: (String) -> Void = { _ in }
     /// The author is done, and said so with the keyboard.
     public var onLeave: () -> Void = {}
+    /// The keyboard went somewhere else.
+    public var onKeyboardGone: () -> Void = {}
+    /// The words need more room, or less. For a note that is as high as its words, among others in something that scrolls.
+    public var onGrow: () -> Void = {}
+    /// A key led the caret somewhere else. Whatever the note is in may have to scroll there.
+    public var onCaret: () -> Void = {}
 
     let page: JottingView
-    private let scroll = NSScrollView()
+    private let scroll = RestingScroll()
     private let margin: NSSize
     /// Letters of a size and colour of their own, for a note that is a thing with a colour, such as one on the pinboard.
-    private let ink: (font: NSFont, color: NSColor)?
+    public var ink: (font: NSFont, color: NSColor)? { didSet { if ink?.font != oldValue?.font, isViewLoaded { textSizeChanged() } } }
     /// What the view shows.
     private var shown: ExactString = ""
     private var isShowing = false
@@ -91,6 +97,7 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         page.writingToolsBehavior = .none
         page.inlinePredictionType = .no
         page.onFocus = { [weak self] in self?.onFocus() }
+        page.onKeyboardGone = { [weak self] in self?.onKeyboardGone() }
         page.onCompose = { [weak self] in self?.take() }
         page.onDrag = { [weak self] body in
             guard let self else { return body() }
@@ -160,6 +167,22 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
     public var placeToType: NSView { page }
     public func focus() { view.window?.makeFirstResponder(page) }
 
+    /// How high the note is with all its words, or with the hint as long as there are none.
+    public func height(for width: CGFloat) -> CGFloat {
+        loadViewIfNeeded()
+        if page.frame.width != width { page.setFrameSize(NSSize(width: width, height: page.frame.height)) }
+        guard let layout = page.layoutManager, let container = page.textContainer else { return 0 }
+        layout.ensureLayout(for: container)
+        let hint = page.string.isEmpty ? page.hintHeight(for: width - margin.width * 2) : 0
+        return max(layout.usedRect(for: container).height, hint).rounded(.up) + margin.height * 2
+    }
+
+    /// The line the caret is in, in the view of the note.
+    public var caret: NSRect {
+        guard let window = page.window else { return .zero }
+        return view.convert(window.convertFromScreen(page.firstRect(forCharacterRange: page.selectedRange(), actualRange: nil)), from: nil)
+    }
+
     private var note: ExactString? { jotting.flatMap(session.words) }
 
     /// Shows what the project has, if that is something else, for example after Undo.
@@ -194,6 +217,7 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         page.textStorage?.setAttributes(page.typingAttributes, range: NSRange(location: 0, length: page.textStorage?.length ?? 0))
         isShowing = false
         page.needsDisplay = true
+        onGrow()
     }
 
     private func finishComposing() {
@@ -222,6 +246,7 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
     /// The author went somewhere else in the note, so the next letter is another undo.
     public func textViewDidChangeSelection(_ notification: Notification) {
         if !isChanging, !isShowing, !page.hasMarkedText() { session.endRun() }
+        if !isShowing, NSApp?.currentEvent?.type == .keyDown { onCaret() }
     }
 
     public func textDidChange(_ notification: Notification) { take() }
@@ -231,6 +256,7 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
         guard !isShowing, let jotting else { return }
         let note = ExactString(page.string), caret = page.selectedRange().upperBound, wasComposing = isComposing
         isComposing = page.hasMarkedText()
+        defer { onGrow() }
         guard note != shown else { return putCaretBack() }
         shown = note
         isTaking = true
@@ -281,6 +307,7 @@ public final class JottingEditor: NSViewController, NSTextViewDelegate {
 /// A plain text view that says what it does with the clipboard, and shows a line while it is empty.
 final class JottingView: CheckedView {
     var onFocus: () -> Void = {}
+    var onKeyboardGone: () -> Void = {}
     /// AppKit doesn't tell the delegate about a character that is still being composed.
     var onCompose: () -> Void = {}
     var onDrag: (() -> Bool) -> Bool = { $0() }
@@ -307,6 +334,12 @@ final class JottingView: CheckedView {
     override func becomeFirstResponder() -> Bool {
         onFocus()
         return super.becomeFirstResponder()
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let isGone = super.resignFirstResponder()
+        if isGone { onKeyboardGone() }
+        return isGone
     }
 
     override func setMarkedText(_ text: Any, selectedRange: NSRange, replacementRange: NSRange) {
@@ -349,12 +382,26 @@ final class JottingView: CheckedView {
         return onDrag { run(ProjectSession.dragName) { super.performDragOperation(info) } }
     }
 
+    private var hintWords: NSAttributedString {
+        var attributes = typingAttributes
+        attributes[.foregroundColor] = quietInk
+        return NSAttributedString(string: hint, attributes: attributes)
+    }
+
+    func hintHeight(for width: CGFloat) -> CGFloat {
+        hintWords.boundingRect(with: NSSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading]).height
+    }
+
     override func draw(_ rect: NSRect) {
         super.draw(rect)
         guard string.isEmpty, !hint.isEmpty else { return }
-        var attributes = typingAttributes
-        attributes[.foregroundColor] = quietInk
-        let room = NSRect(origin: textContainerOrigin, size: NSSize(width: bounds.width - textContainerInset.width * 2, height: bounds.height))
-        (hint as NSString).draw(with: room, options: [.usesLineFragmentOrigin], attributes: attributes)
+        hintWords.draw(with: NSRect(origin: textContainerOrigin, size: NSSize(width: bounds.width - textContainerInset.width * 2, height: bounds.height)), options: [.usesLineFragmentOrigin])
+    }
+}
+
+/// Scrolls only what doesn't fit. Otherwise the wheel is for whatever this is in, so a note among others is never in its way.
+public final class RestingScroll: NSScrollView {
+    public override func scrollWheel(with event: NSEvent) {
+        if let high = documentView?.frame.height, high <= contentView.bounds.height + 0.5 { nextResponder?.scrollWheel(with: event) } else { super.scrollWheel(with: event) }
     }
 }

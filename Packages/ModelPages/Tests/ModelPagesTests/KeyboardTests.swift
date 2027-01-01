@@ -53,7 +53,7 @@ import Testing
 
     /// Nobody sends a book by hurrying through a sheet. Escape is "Not now".
     @Test func returnIsNoYes() async throws {
-        let consent = Consent(Invented.book, to: Invented.sonnet, for: [.ties], Invented.waiting.ties!)
+        let consent = Consent(Invented.book, to: Invented.sonnet, for: [.ties], Invented.waiting[.ties]!)
         var isCancelled = false
         let page = Shown(ConsentPage(consent, Invented.waiting, bench.models, example: { nil }, onDone: { _ in Issue.record("Nobody said yes") }, onCancel: { isCancelled = true }))
         for _ in 0..<5 {

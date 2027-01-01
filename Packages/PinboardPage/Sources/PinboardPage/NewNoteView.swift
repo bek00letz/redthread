@@ -13,16 +13,23 @@ public final class NewNoteView: NSView {
     public private(set) var subject: Subject?
     /// Nil until the first letter.
     public private(set) var pin: PinID?
-    private let desk: PinboardDesk, paper: NotePaper
+    private let desk: PinboardDesk
+    let paper: NotePaper
+    private let isOnCard: Bool
     private var name = ""
     /// The one that Undo took away. Redo brings it back, and it goes on in here.
     private var undone: PinID?
 
-    public init(_ desk: PinboardDesk, hint: String) {
-        self.desk = desk
-        paper = NotePaper(desk.session, desk.clipboard)
-        super.init(frame: .zero)
+    public convenience init(_ desk: PinboardDesk, hint: String) {
+        let paper = NotePaper(desk.session, desk.clipboard)
         paper.isAlone = true
+        self.init(desk, on: paper, hint: hint)
+    }
+
+    /// - Parameter isOnCard: it stands on their card, which says already whose it is.
+    init(_ desk: PinboardDesk, on paper: NotePaper, isOnCard: Bool = false, hint: String) {
+        (self.desk, self.paper, self.isOnCard) = (desk, paper, isOnCard)
+        super.init(frame: .zero)
         paper.editor.hint = hint
         paper.editor.onLeave = { [weak self] in self?.onLeave() }
         paper.editor.onLeftBehind = { [weak self] in self?.onProblem($0) }
@@ -50,7 +57,7 @@ public final class NewNoteView: NSView {
     /// The same note goes on, and whoever it is about is called something else by now.
     public func goOn(for subject: Subject, spoken name: String) {
         (self.subject, self.name) = (subject, name)
-        paper.strip = PinFace.Strip([desk.look(of: subject)].compactMap(\.self))
+        if !isOnCard { paper.strip = PinFace.Strip([desk.look(of: subject)].compactMap(\.self)) }
         paper.editor.beforeNew = { [weak desk] in try desk?.guide?.confirm(subject) }
         if let pin { paper.editor.show(.pin(pin), spoken: name) } else { showNew() }
     }

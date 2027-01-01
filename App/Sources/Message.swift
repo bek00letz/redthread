@@ -1,5 +1,6 @@
 import Foundation
 import ProjectFile
+import ProjectModel
 import ProjectSession
 
 /// Something the author should know, in the bar above the page.
@@ -17,6 +18,7 @@ struct Message: Equatable {
         case goBack, saveCopy, keepWhatIsHere, tryAgain, saveNow, lookOver, whereWasI, stopPages
         case showInFinder(URL)
         case openCopy(UnsavedWriting)
+        case openCard(ItemID)
 
         var title: String {
             switch self {
@@ -30,6 +32,7 @@ struct Message: Equatable {
             case .stopPages: "Cancel"
             case .showInFinder: "Show in Finder"
             case .openCopy: "Open a copy"
+            case .openCard: "Show the card"
             }
         }
     }
@@ -163,6 +166,11 @@ struct Message: Equatable {
             kind: .news, symbol: "checkmark.circle",
             text: count == 0 ? "\(Quoted.name(old)) is now \(Quoted.name(new)) on the card." : "\(Quoted.name(old)) is now \(Quoted.name(new)) in \(places). What was there before is under Older versions."
         )
+    }
+
+    /// Words of the page, on a card that isn't open.
+    static func added(_ words: String, to name: String, _ card: ItemID) -> Message {
+        Message(kind: .news, symbol: "checkmark.circle", text: "“\(words)” is on \(name)’s card now.", action: .openCard(card))
     }
 
     static func versionSaved(_ name: String) -> Message {

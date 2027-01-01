@@ -40,12 +40,11 @@ One line for each kind of thing: left out, changed or kept. Each has a count, a 
 - **Scenes** at `***`, `#`, a drawn line and the like. If there are none, at rare blank lines. When blank lines are everywhere they are only space, and larger gaps separate scenes.
 - `asksAboutBlankLines` says when the question "Do blank lines separate scenes?" is worth asking.
 
-### What looks the same stays the same
+### Lines, empty lines and italics
 
+- **⇧Return stays a line in its paragraph and Return makes a new paragraph, also where both look the same, because whoever writes uses the two on purpose.** That holds for Word files, Pages documents, rich text and web pages, for typing in the app, and on the way out to Word, PDF, EPUB and the clipboard.
+- **An empty line is an empty line,** whether it was made with Return, with ⇧Return at the end of a paragraph or twice in a row, or holds only spaces and signs nobody can see. So two ⇧Returns in a row end the paragraph, and the empty line between counts as a blank line above (`DraftParagraph.withEmptyLinesApart`). Titles, quotes, verse, lists and footnotes keep empty lines in their middle. Plain text and files made here stay as they are.
 - **Italics and bold** count however they are said: on the words, by a character style, or only by the font, such as "Helvetica Neue Light Italic" (`Typeface`). Some programs say nothing but the font. Its name is enough, so the font need not be on this Mac.
-- **⇧Return** makes a new line in the same paragraph. Where paragraphs have neither a gap nor an indent of their own, nobody can tell it from Return, so **it becomes a new paragraph** and the report says so. Where a reader could see the difference, and in titles, quotes, verse, lists and footnotes, it stays a line.
-- **An empty line is an empty line,** whether it was made with Return, with ⇧Return at the end of a paragraph or twice in a row, or holds only spaces and signs nobody can see. All of them count as blank lines above.
-- All of this is the same for Word files, Pages documents and pasted text (`DraftParagraph.cut`). Plain text says nothing about looks, and files made here say exactly what they mean, so neither is changed.
 
 ### Files that cannot be read
 

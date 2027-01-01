@@ -169,7 +169,7 @@ public final class Adding {
                     return
                 }
             }
-            if !isReplacing { models.change { $0.add(AddedModel(chosen, at: service, isGoodForTies: result.isGoodForTies)) } }
+            if !isReplacing { models.change { $0.add(AddedModel(chosen, at: service, isGoodForChapters: result.isGoodForChapters)) } }
             models.goOn(service.address)
             clear()
             onDone()
@@ -246,7 +246,7 @@ public final class Adding {
         case .nothingYet: return nil
         case .looking: return ("Looking which models there are…", "Only the key goes to \(service).")
         case .trying: return ("Trying it…", "On a page we made up. Nothing of yours is sent.")
-        case .works(let result): return (result.isGoodForTies ? "It works" : "It works, but not well enough for ties", result.words)
+        case .works(let result): return (result.isGoodForChapters ? "It works" : "It works, but only for names", result.words)
         case .keyOf(let owner): return ("This is a key for \(owner.name)", "You can tell by how it begins. It only works there, so it wasn’t sent.")
         case .notKept: return ("The key wasn’t kept", "Your Mac’s keychain didn’t take it, so nothing was added. Try Add again.")
         case .problem(let problem):
@@ -293,15 +293,15 @@ struct TryOutResult: Equatable {
     }
 
     /// The page has three. Whoever finds two and makes up none can be asked about a book.
-    var isGoodForTies: Bool { ties >= 2 && madeUp == 0 }
+    var isGoodForChapters: Bool { ties >= 2 && madeUp == 0 }
 
     var words: String {
         let seconds = max(Int(time / .seconds(1)), 1), took = seconds == 1 ? "a second" : "\(seconds.formatted()) seconds"
         let start = "Tried on a page we made up, in \(took)."
         let found = switch (ties, madeUp) {
-        case (0, 0): "It didn’t say who is what to whom, so ties are left to plain rules."
-        case (_, 1...): "Some of what it said isn’t in the page, so ties are left to plain rules."
-        case (1, _): "It found one tie of three, so ties are left to plain rules."
+        case (0, 0): "It didn’t say who is what to whom, so ties and facts are left to plain rules."
+        case (_, 1...): "Some of what it said isn’t in the page, so ties and facts are left to plain rules."
+        case (1, _): "It found one tie of three, so ties and facts are left to plain rules."
         case (let ties, _): "It found \(ties.formatted()) ties, and every quote stands in the text."
         }
         return "\(start) \(found) Nothing of yours was sent."

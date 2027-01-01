@@ -353,6 +353,8 @@ final class PinboardTests: AppTestCase {
             ("a card", .nowhere, { self.thing("Tobin", in: self.list).click(); self.assertComes(self.card, "The card") }),
             ("a note on the card", .nowhere, { self.thing("#", in: head).click() }),
             ("done with it", .nowhere, escape),
+            ("a new note on the card", .nowhere, { head.buttons["WriteNote"].firstMatch.click() }),
+            ("done with that as well", .nowhere, escape),
             ("back to the list, with the button", .nowhere, { self.window.buttons["Back to People and places"].firstMatch.click() }),
             ("out of the list", .whereTheyWrote, escape),
             // In the margin after the lines, and in the empty page below them. In the middle of a word, macOS might correct the

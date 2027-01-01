@@ -28,8 +28,8 @@ Plain rules go first. The model gets what they may have missed. Plain search the
 | --- | --- | --- | --- | --- |
 | Names, who is who | Built, with Apple's | A few paragraphs | Short list | Small is enough: 84 of 113 people in our test |
 | Sorting a short phrase | Built, with Apple's | One phrase | One word from a list | Small |
-| Traits and changed facts | Rules only | A scene or chapter | List with quotes | Middle. Apple's was poor at listing facts |
-| **Ties between people** | Rules only | A chapter, and who is known already | Two people, the tie, a quote | Middle |
+| **Facts about people and places** | Rules, and a model the author added | A chapter, and who and where is known already | Who, which kind, the words, and who "he" is | Middle. Apple's was poor at listing facts |
+| **Ties between people** | Rules, and a model the author added | A chapter, and who is known already | Two people, the tie, a quote | Middle |
 | Storylines and places boards | Planned | A chapter, then the short results of all | List with quotes | Middle |
 | Ask me something | Rules only | What was found, and one passage | One question, never an answer | Middle |
 | Help with wording | Planned | The selected words and a little around them | What isn't working, then a few versions | Middle to strong |
@@ -37,7 +37,8 @@ Plain rules go first. The model gets what they may have missed. Plain search the
 | Structure from an idea | Tried, with Apple's | The idea | List | Small to about 300 words, then middle |
 
 - **Ties come first.** In our own trials rules alone found 2 of 48 family ties in one novel. The People board is nearly empty without this.
-- **What can share one reading:** traits, changed facts, ties, storylines and places all need the same chapter. So the text is sent once, not five times. Names stay apart, because Apple's model does them well and for nothing.
+- **Ties and facts are two questions,** though both need the same chapter, so the text goes once for each. Each is a job with a model of its own. Answers about ties that are paid for would be worth nothing under new instructions. And whether one question with two forms of answer gets worse can only be seen with a real model. What it would save stands [below](#4-cost). Until somebody measures it, a job more is a reading more.
+- Names stay apart in any case, because Apple's model does them well and for nothing.
 - **What can't be shared:** wording, critique and Ask me something. They start from something the author does.
 - Apple's model holds 4,096 tokens, question and answer together, as measured on this Mac without sending it any text. A token is a piece of a word, and this is about 2,500 words or fewer. A chapter often doesn't fit, so there it reads in parts and misses ties that span two of them.
 
@@ -58,7 +59,7 @@ Nothing is asked at first launch. Without a model everything works as today.
 - **Three steps for whoever has a key:** the service, the key, Add. The one button first says Check, and Return presses it. Only then does the key go anywhere. The field for the key has the keyboard when its page comes in, and again after an error, with the key selected. The app takes the newest model and tries it, so nothing else has to be chosen, and the button says Add. A second model of the same service uses the key that is there.
 - **A key at the wrong service** is told before it is sent, where its first letters say whose it is (`Service.owner`). Many services copied the plain `sk-`, so that alone says nothing, and such a key goes where the author said.
 - **Cancel while it is added** adds nothing. A key that was there before is there again.
-- **The first model added does everything** from then on, as docs/PRODUCT.md says, and nothing is sent before a book has its yes. One that isn't good enough for ties leaves them to plain rules, unless it is chosen for them by hand. The next models stand ready until they are chosen.
+- **The first model added does everything** from then on, as docs/PRODUCT.md says, and nothing is sent before a book has its yes. One that isn't good enough for ties leaves ties and facts to plain rules, unless it is chosen for them by hand. The next models stand ready until they are chosen.
 - **Removing a model** never puts another paid one in its place. Its key and every yes for its service go too, unless another model needs them. What couldn't be taken away is said.
 - **The key** lives in the Mac's keychain. It is never in the book's file, the settings file, a log or an error message. After it is pasted it can be replaced or removed, not shown.
 - **Before keys: a signing certificate.** The app is signed without one today, though this Mac has suitable ones. As far as Apple's notes tell, macOS then takes each new build for a different app, and would ask for permission to read the key after every update. Not tried, because that would have made this Mac ask.
@@ -87,11 +88,12 @@ Services say these apart: a wrong key, no credit, too fast, too long and a missi
 - **A yes is for one file** (`BookFile`), because a copy made in Finder has the project's identity too. The app knows a file again by its drive, the number the drive gave it and when it was made, and notes each time a save of its own puts a new file in its place. So moving and renaming ask nothing. A copy, "Save as", a backup, a file that something else replaced and a whole version that was brought back ask again. On drives that use their numbers again it asks each time the book is opened. Too often is fine, too seldom isn't.
 - **If the note of a yes got lost,** the question says so. So it does for a copy.
 - Once per job would be five questions about the same text going to the same place. People stop reading those.
+- **A job that came after the yes is said, not hidden in it.** The app remembers what each yes was told to be for (`KnownBook.jobs`). One from before that was for names and ties. Where more is asked now, a line stands below the button before it is pressed: "New since you said yes: what the text says about people and places. For that the text goes to Anthropic once more." Pressing the button is then enough, as long as no more goes than the yes still has room for. Otherwise the question comes again and says why.
 - It isn't in the book's file, so nobody else's Mac inherits the yes. docs/FORMAT.md already says so.
 - Return doesn't press "Send and read".
 - With names at one service and ties at another there are two questions, one after the other, and nothing is sent before both have a yes.
 - An idea typed in before there is a book has its own small question.
-- **What goes:** the text of chapters, and for ties the names already known. **What doesn't:** notes, pinboard, title, the author's name, the names of files. Notes can be added later, with a question of their own.
+- **What goes:** the text of chapters, and for ties and facts the names already known. **What doesn't:** notes, pinboard, title, the author's name, the names of files. Notes can be added later, with a question of their own.
 - The yes can be taken back at any time. What was sent can't be.
 
 **What was sent** is a list on this Mac: when, which job, which chapters, how many words, to whom, which model. Before the yes, "See what is sent" shows one real request in full. The list keeps no copy of the text and goes nowhere.
@@ -126,12 +128,27 @@ Services say these apart: a wrong key, no credit, too fast, too long and a missi
 
 The question says how many words go, why that is more than the book has, roughly how many tokens the model reads, that the author pays the service, and links to its price page. Whoever asks a question gives it to be counted exactly as it goes, with our instructions (`questions(for:)`), and three bytes count as one token. English has about four to one, so that is a little too much.
 
-Measured with an invented service, names and ties together:
+Measured with an invented service, names and ties together, before there were facts:
 
 | | Words in the book | Words sent | Tokens shown |
 | --- | --- | --- | --- |
 | The invented sample book | about 250 | about 740 | 5,100 |
 | A novel in the public domain, cut at 90,000 words | 91,000 | 278,000 | 657,000 |
+
+**Facts are one more reading of the text.** Their instructions are about 730 tokens a chapter, those for ties 470. Worked out for the same novel: 94,000 words and about 210,000 tokens more, so some 870,000 in all. In the sample book, which is nearly all instructions, it is 2,650 more.
+
+**The first real numbers** are from one short chapter, partly in Cyrillic, as the service counted them:
+
+| | Words sent | Tokens | For each word |
+| --- | --- | --- | --- |
+| Names | 1,351 | 4,563 | 3.4 |
+| Ties | 841 | 2,265 | 2.7 |
+| Together | 2,192 | 6,828 | 3.1 |
+
+- **2.4 for each word was never a rule,** only what came out for a whole novel. Nothing in the app reckons with it. A short chapter has more instructions for each word, and Cyrillic has two bytes a letter, which the app counts.
+- **For ties the estimate holds:** it gives about 2,300 to 2,500 for that many words, and 2,265 were used.
+- **For names it was most likely too low.** The short phrases are asked as soon as somebody is found, each with 250 tokens of instructions, and nobody was told of them before. Now they are counted in, one for 200 words where the names are still open (`wordsPerPhrase`). In the novel it was one for 500, so this is a little too much there.
+- That is worked out from our own questions. What the author was shown that day isn't known.
 
 **What the novel's tokens are,** in what really went, with an invented model that names ten people. Text and instructions are in thousands of tokens, and "before" is with 260 words at a time:
 
@@ -159,6 +176,7 @@ Measured with an invented service, names and ties together:
 | --- | --- |
 | Whether a strong model needs the second question. It is there because Apple's leaves out short forms | up to 195,000 |
 | Names and ties in one question. It needs new instructions, and one model for both jobs | about 175,000 |
+| Ties and facts in one question. It needs new instructions, and one model for both jobs | about 190,000 of those for facts |
 | Many short phrases in one question | about 40,000 |
 | A whole chapter at once for names, instead of 1,000 words | about 35,000 |
 | Whether 1,000 words find as many names as 260. If not, the number goes down | nothing, it may cost up to 200,000 |
@@ -175,12 +193,11 @@ Afterwards "What was sent" shows what was really used, which every service repor
 | A middle one | 1 dollar |
 | A large one | 1.50 to 4.50 dollars |
 
-This is worked out, not measured: 200,000 to 260,000 tokens to read and 30,000 to 60,000 to answer. Models that think before they answer use more, and we don't know how much. The smallest amount Anthropic sells is 5 dollars.
+This is worked out, not measured, and from when ties and facts were to be one question: 200,000 to 260,000 tokens to read and 30,000 to 60,000 to answer. As two it is nearly twice as much to read. Models that think before they answer use more, and we don't know how much. The smallest amount Anthropic sells is 5 dollars.
 
 **What keeps it small**
 
 - Every answer is kept with a fingerprint of its passage. Only changed passages are read again. This is how reading works today.
-- One reading for five jobs, as in part 1.
 - Online reading starts with a button: "Read 3 chapters", with the words that would go beside it. A day of rewriting is then one reading, not thirty.
 - Anthropic and OpenAI take half the price if an answer may take up to a day. Good for a first reading, later. Anthropic keeps such questions for 29 days.
 - Counting tokens at a service would send the text. So the app estimates by itself, a little too high.
@@ -188,10 +205,10 @@ This is worked out, not measured: 200,000 to 260,000 tokens to read and 30,000 t
 ## 5. Choosing per job
 
 - **The default** is in Settings, under Models: one choice for everything. Below it one row per job, which says "Same as above" until it is changed.
-- **The quick change** is where the job is. People and places says in a quiet line "Names by Apple's model, ties by Claude Sonnet 5.6", with Change beside it. The boards get the same line, and wording and critique have it in their own panel, once a model reads for them. **The line is only there once a model was added.** Whoever never wants one sees nothing new except a page in Settings. It opens a menu: same as everything else, the models already added, no model, Models…
+- **The quick change** is where the job is. People and places says in a quiet line "Names by Apple's model, ties and facts by Claude Sonnet 5.6", with Change beside it. The boards get the same line, and wording and critique have it in their own panel, once a model reads for them. **The line is only there once a model was added.** Whoever never wants one sees nothing new except a page in Settings. It opens a menu: same as everything else, the models already added, no model, Models…
 - No new button in the window or toolbar, and nothing on the page.
 - The menu says for each model whether it is on this Mac or online. Choosing an online one sends nothing and asks nothing. The button to read comes, and that asks.
-- A model that failed the try-out for a job is still there, with "Not good enough for ties" below it.
+- A model that failed the try-out for a job is still there, with "Good for names only" below it. The try-out asks about ties. Who can copy words exactly there is trusted with facts as well, because each of those is checked too.
 - A choice holds for all books. Whether a book may be sent is a matter of that book.
 
 ## 6. Under it
@@ -213,7 +230,7 @@ public protocol LanguageModel: Sendable {
 - **Stopping:** each key press stops reading on this Mac, as today. Online it lets the one question finish, since it is paid already.
 - **Trying again:** as today. A second time at once, then a rest. The service's own waiting time wins.
 - **One question at a time** per model, for all open books together. The author's own comes before reading. Waiting doesn't count as a slow answer. The next one goes only when the model has really stopped with the one before, also if nobody waits for that one any more. A model that doesn't stop within ten seconds counts as lost.
-- **How long an answer may take:** on this Mac a minute for names, 20 seconds for a phrase and three minutes for ties. Then it is given up and asked once more. A model that costs something has no such limit in the reading, or a slow answer would be paid, thrown away and paid again. The helper waits ten minutes for it.
+- **How long an answer may take:** on this Mac a minute for names, 20 seconds for a phrase and three minutes for a chapter. Then it is given up and asked once more. A model that costs something has no such limit in the reading, or a slow answer would be paid, thrown away and paid again. The helper waits ten minutes for it.
 - **What is kept:** the answer, the fingerprint of the passage, the job and the model, in the same file as before, to the letter. The answers of a second model stand beside the old ones, and those of the first are there again when the author goes back. Until a new model has read a passage, what the one before found there stays. What the author decided is in the book, apart from all this, and always wins. So changing the model loses nothing.
 - **No sentences in that file.** docs/READING.md promises it. A quote is kept as its place in the passage and read from the book again.
 
@@ -240,7 +257,7 @@ public protocol LanguageModel: Sendable {
 - **The yeses stay out of backups,** so an older copy can't bring back one that was taken back. After moving to another Mac or drive every book asks again, because its file is another one there.
 - **A key belongs to an address.** The helper sends it nowhere else, and doesn't follow a service that sends it on.
 - **Services' own error texts stay in the helper,** because some repeat what was sent. The app gets the reason as one of a fixed list (`OnlineProblem`), and has its own words for each.
-- **It stops at twice the amount** the author was shown, counted in words and before each question. Whoever asks says what it sends (`questions(for:)`), and the same words are shown before and counted after. Only the second question about names is guessed, because it depends on the first answer. Ties of chapters where nobody is known yet are counted as if all of each went. Then the app asks again, about what is left.
+- **It stops at twice the amount** the author was shown, counted in words and before each question. Whoever asks says what it sends (`questions(for:)`), and the same words are shown before and counted after. Only the second question about names is guessed, because it depends on the first answer. Ties and facts of chapters where nobody is known yet are counted as if all of each went, and short phrases by how often there is one. Then the app asks again, about what is left.
 - **Stopping** ends the question at the service too.
 - **`OnlineModel`** is the app's side: a `LanguageModel` like Apple's. `OnlineState` remembers why nothing is asked, for a service, a model or a book. A wrong key waits for the author. Busy waits a minute, or as long as the service says, and gives up after three more tries. Being offline never gives up.
 
@@ -292,6 +309,15 @@ public protocol LanguageModel: Sendable {
 
 **A model on a Mac with 16 GB.** A model of 8 billion parts takes about 5 GB and fits. One of 14 takes 9 and is tight. One of 30 takes 19 and doesn't. LM Studio says that those under 7 often can't keep to a form. So 8 is the size to try. The app warns before a model that is too big, asks one question at a time, and lets the model go when reading is done. It waits when memory is short. Ollama cuts to about 4,000 tokens on such a Mac unless told otherwise, so the app sets it, and checks how much was really read.
 
+**Ollama and LM Studio, looked up on 1 January 2027 and not built yet.** Neither was asked anything.
+
+- **The right.** macOS has one right for going out (`network.client`), and a connection to this Mac needs it too. It can't be held to this Mac by macOS, only by our code. The helper has it already, so nothing changes: the app itself still has none. An unencrypted connection is allowed to 127.0.0.1 and nowhere else (tried on macOS 27.2 at an empty port). The Mac's proxy has to be left out of it, or a question could leave through that.
+- **[Ollama](https://docs.ollama.com/api/tags)** answers at 127.0.0.1:11434 under `/api/tags` and `/api/chat`. A model that runs on its servers has `remote_host` in the list. The helper looks there right before each question, and only a model without it needs no yes and isn't in "What was sent". `num_ctx` has to be the same each time, or it loads the model again. `truncate: false` should make a text that is too long an error instead of cutting it. `think: false` goes only to models that list "thinking". Its errors are `{"error": "…"}`, a sentence and no code.
+- **[LM Studio](https://lmstudio.ai/docs/developer/rest/list)** answers at 127.0.0.1:1234 under `/api/v1/models` and `/api/v1/chat`, with `store: false`. Nothing in its list or answer says [which computer](https://lmstudio.ai/docs/developer/core/lmlink) reads. So it always asks for a yes, like a service online.
+- **Nothing starts by itself.** "Add a model" looks for the two only while it is open. A list loads no model. One is loaded when the author picks it and presses Check.
+- **Reading** goes as with Apple's model, by itself and stopped by each key press. The first answer gets a minute more, because the model is loaded first.
+- **What fits:** the file's size and some room for the text, against the Mac's memory. Up to half of it is fine, up to seven tenths makes the Mac slow, more is too big. On 16 GB that is the 5, 9 and 19 GB above.
+
 ## 8. Order, and what is costly to change
 
 | | Step | What the author has after it |
@@ -299,7 +325,7 @@ public protocol LanguageModel: Sendable {
 | 1 | The boundary, with Apple's model behind it and the three jobs moved onto it | Nothing new. It must find the same as before |
 | 2 | Certificate, keychain, the helper, the yes, what was sent, adding a model, the try-out, Anthropic and one more. Built, and never tried with a real key | Online models |
 | 3 | Ties for the People board, measured on a public-domain novel. Built: the question, the check, the way in, the author's answers, the measuring ([FACTS.md](FACTS.md#who-is-what-to-whom)). Open: a model that is good enough | **A People board with people in it** |
-| 4 | The rows per job (built), other services with a name of their own, traits and facts in the same reading | Choice |
+| 4 | The rows per job (built), other services with a name of their own, facts as a job of their own (built, [FACTS.md](FACTS.md#what-a-model-that-reads-whole-chapters-finds)) | Choice, and cards with more on them |
 | 5 | Ollama and LM Studio | A stronger model with nothing sent, on a Mac that can run one |
 | 6 | Ask me something, wording, critique, each with a proposal of its own | |
 
@@ -309,7 +335,7 @@ Online comes before local, because the author wants to choose among services, an
 
 | Decision | Decided | Why it is costly |
 | --- | --- | --- |
-| What a yes covers | Book and service | A yes given for less can't be stretched to more |
+| What a yes covers | Book and service. What it was told to be for is remembered | A yes given for less can't be stretched to more |
 | Where the network is | Only in the helper | Hard to take back from the app once parts use it |
 | How answers are kept | With passage, job and model, without sentences | Else everything is read, and paid, again |
 | What the author decides | Apart from any model | It is in the book's file |
@@ -322,6 +348,7 @@ Online comes before local, because the author wants to choose among services, an
 **Not sure**
 
 - How many ties any model finds. That is what step 3 measures, and the whole order leans on it.
+- How many facts any model finds, and how many of them are worth a line on a card. Only the checks were tried, with invented answers.
 - The cost, until one real novel is read.
 - How the keychain behaves, with and without a certificate. The code for it was never run. Nor was it seen what macOS does with the helper's folder when the signature changes.
 - Whether an old copy of the whole Mac, such as a snapshot of the drive, can bring back a yes. Leaving it out of backups doesn't cover that.

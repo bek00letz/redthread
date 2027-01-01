@@ -123,31 +123,21 @@ struct DraftParagraph: Hashable, Sendable {
     /// A line drawn across the page instead of text.
     var isRule = false
     var marks: [Mark] = []
-    /// What a reader that knows only its looks says about its line breaks.
-    var lineBreak = LineBreak.line
+    /// A title, a quote or an item of a list stays in one piece, whatever lines are in it.
+    var isOnePiece = false
 
     var isBlank: Bool { block.isBlank && !isRule }
 
-    /// What a line break in the middle of it looks like where it was written.
-    enum LineBreak: Hashable, Sendable {
-        /// The same as a new paragraph, because those have neither a gap nor an indent there.
-        case paragraph
-        /// A new line, which can be told from a new paragraph.
-        case line
-        /// It belongs to a title, a quote or a list, which stays in one piece.
-        case inOnePiece
-    }
-
-    /// Everything here that looks like a paragraph of its own, as one. ⇧Return makes a line that can look exactly like a
-    /// new paragraph, or like an empty line. Nobody who wrote it so could see a difference, and here there would be one.
-    func cut(_ lineBreak: LineBreak) -> [DraftParagraph] {
+    /// The same with its empty lines as paragraphs of their own, as if Return had made them. ⇧Return is there for a new line
+    /// that is no new paragraph, so that stays one. But with nothing on it, it is an empty line like any other.
+    var withEmptyLinesApart: [DraftParagraph] {
         let lines = block.lines
-        guard lines.count > 1, lineBreak != .inOnePiece || !block.isBlank else { return [self] }
+        guard lines.contains(where: \.isBlank), lines.count > 1, !isOnePiece || !block.isBlank else { return [self] }
         let first = lines.firstIndex { !$0.isBlank } ?? 0, last = lines.lastIndex { !$0.isBlank } ?? 0
         var result: [DraftParagraph] = []
         for (index, line) in lines.enumerated() {
-            let isInside = lineBreak == .inOnePiece && index > first && index <= last
-            let goesOn = lineBreak == .line && index > 0 && !line.isBlank && !lines[index - 1].isBlank
+            let isInside = isOnePiece && index > first && index <= last
+            let goesOn = index > 0 && !line.isBlank && !lines[index - 1].isBlank
             if isInside || goesOn {
                 let end = result.count - 1
                 result[end].block.append(DraftText(text: "\u{2028}", language: result[end].block.lastLanguage))

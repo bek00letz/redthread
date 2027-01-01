@@ -27,8 +27,10 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
     /// What came while something was dragged. No row moves away under it.
     private var waiting: [Row]?
 
-    /// - Parameter height: about how high a row is. What it really needs is found out when it is seen.
-    init(_ spoken: String, height: CGFloat) {
+    /// - Parameters:
+    ///   - height: about how high a row is. What it really needs is found out when it is seen.
+    ///   - head: what stands above the rows and scrolls with them as one. It says itself how high it is.
+    init(_ spoken: String, height: CGFloat, below head: NSView? = nil) {
         super.init()
         let column = NSTableColumn(identifier: .init("Row"))
         column.resizingMask = .autoresizingMask
@@ -50,7 +52,7 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
         let menu = NSMenu()
         menu.delegate = self
         table.menu = menu
-        scroll.documentView = table
+        scroll.documentView = head.map { ListSheet($0, table) } ?? table
         scroll.contentInsets.bottom = 12
         scroll.translatesAutoresizingMaskIntoConstraints = false
     }
@@ -77,7 +79,8 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
         guard !old.isEmpty, !isAnother else {
             table.deselectAll(nil)
             table.reloadData()
-            return table.scroll(.zero)
+            scroll.documentView?.scroll(.zero)
+            return
         }
         let before = Dictionary(uniqueKeysWithValues: old.map { ($0.id, $0) }), held = held(in: old)
         let index = held.flatMap { held in new.firstIndex { $0.id == held.id } }
@@ -94,9 +97,11 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
             }
             table.endUpdates()
             let changed = IndexSet(new.indices.filter { row in before[new[row].id].map { $0 != new[row] } ?? false })
-            for row in changed {
-                if let view = table.view(atColumn: 0, row: row, makeIfNecessary: false) { _ = cell(new[row], view) }
+            // A row that looks different now, such as a name that had no need to be said before, gets another view.
+            let others = changed.filteredIndexSet { row in
+                table.view(atColumn: 0, row: row, makeIfNecessary: false).map { cell(new[row], $0) !== $0 } ?? false
             }
+            if !others.isEmpty { table.reloadData(forRowIndexes: others, columnIndexes: [0]) }
             table.noteHeightOfRows(withIndexesChanged: changed)
         }
         guard !isSeen, let held, let index else { return }
@@ -125,7 +130,8 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
             if seen.contains(pointer) { row = table.row(at: pointer) }
         }
         if row < 0, table.selectedRow >= 0, table.rect(ofRow: table.selectedRow).intersects(seen) { row = table.selectedRow }
-        if row < 0 { row = table.rows(in: seen).location }
+        // As long as what is above them can be seen, nothing of the rows is at the top, and new ones may push the others down.
+        if row < 0, table === scroll.documentView || table.frame.minY <= scroll.contentView.bounds.minY { row = table.rows(in: seen).location }
         guard rows.indices.contains(row) else { return nil }
         return (rows[row].id, row, table.rect(ofRow: row).minY - scroll.contentView.bounds.minY)
     }
@@ -135,13 +141,14 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
     var chosen: Row? { rows.indices.contains(table.selectedRow) ? rows[table.selectedRow] : nil }
 
     /// Marks a row without going there.
-    func choose(_ id: Row.ID?) {
+    /// - Parameter isSeen: brings it into view.
+    func choose(_ id: Row.ID?, isSeen: Bool = true) {
         isMarking = true
         let row = id.flatMap { id in rows.firstIndex { $0.id == id } }
         table.selectRowIndexes(row.map { [$0] } ?? [], byExtendingSelection: false)
         // With the first one comes the heading above it.
-        if let row { table.scrollRowToVisible(row == rows.firstIndex(where: canChoose) ? 0 : row) }
-        if let row { table.scrollRowToVisible(row) }
+        if isSeen, let row { table.scrollRowToVisible(row == rows.firstIndex(where: canChoose) ? 0 : row) }
+        if isSeen, let row { table.scrollRowToVisible(row) }
         isMarking = false
     }
 
@@ -151,7 +158,8 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
     @discardableResult
     func focus() -> Bool {
         guard let first = rows.first(where: canChoose) else { return false }
-        if chosen == nil { choose(first.id) }
+        // What is above the rows comes first, and stays in view.
+        if chosen == nil { choose(first.id, isSeen: table === scroll.documentView) }
         return table.window?.makeFirstResponder(table) ?? false
     }
 
@@ -231,6 +239,50 @@ final class SteadyList<Row: Hashable & Identifiable>: NSObject, NSTableViewDataS
     func menuNeedsUpdate(_ menu: NSMenu) {
         let row = table.clickedRow >= 0 ? table.clickedRow : table.selectedRow
         menu.items = rows.indices.contains(row) ? menuItems(rows[row]) : []
+    }
+}
+
+/// Rows with something above them, as one thing that scrolls.
+private final class ListSheet: NSView {
+    private let head: NSView, table: NSTableView
+
+    init(_ head: NSView, _ table: NSTableView) {
+        (self.head, self.table) = (head, table)
+        super.init(frame: .zero)
+        autoresizingMask = .width
+        head.translatesAutoresizingMaskIntoConstraints = false
+        table.autoresizingMask = []
+        addSubview(head)
+        addSubview(table)
+        NSLayoutConstraint.activate([
+            head.topAnchor.constraint(equalTo: topAnchor), head.leadingAnchor.constraint(equalTo: leadingAnchor), head.trailingAnchor.constraint(equalTo: trailingAnchor),
+        ])
+        // The list finds out how high its rows are as they are seen.
+        table.postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(tableChanged), name: NSView.frameDidChangeNotification, object: table)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override var isFlipped: Bool { true }
+
+    /// Always as wide as what it is seen through, whatever it was before it got there.
+    override func resize(withOldSuperviewSize size: NSSize) {
+        super.resize(withOldSuperviewSize: size)
+        if let width = superview?.bounds.width, width != frame.width { setFrameSize(NSSize(width: width, height: frame.height)) }
+    }
+
+    @objc private func tableChanged() { needsLayout = true }
+
+    override func layout() {
+        super.layout()
+        let top = head.isHidden ? 0 : head.frame.maxY
+        if table.frame.minY != top || table.frame.width != bounds.width {
+            table.frame = NSRect(x: 0, y: top, width: bounds.width, height: table.frame.height)
+            table.sizeLastColumnToFit()
+        }
+        if frame.height != table.frame.maxY { setFrameSize(NSSize(width: frame.width, height: table.frame.maxY)) }
     }
 }
 

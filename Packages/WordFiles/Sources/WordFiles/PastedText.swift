@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import ProjectFile
 import ProjectModel
 
@@ -82,6 +82,23 @@ public struct PastedText: Sendable {
     }
 
     public static func richText(_ data: Data) -> PastedText? { RichText.read(data).map { PastedText($0) } }
+
+    /// The way out for other apps. macOS writes a line break down as the letter U+2028, which not every app takes for one.
+    /// Rich text has a word of its own for it.
+    public static func richText(from text: NSAttributedString) -> Data? {
+        guard let data = text.rtf(from: NSRange(location: 0, length: text.length)) else { return nil }
+        guard text.string.contains("\u{2028}"), let pieces = RichPiece.read(data) else { return data }
+        func plainer(_ piece: RichPiece) -> RichPiece {
+            switch piece {
+            case .group(let inside): .group(inside.map(plainer))
+            case .word("u", 0x2028): .word("line", nil)
+            default: piece
+            }
+        }
+        var bytes: [UInt8] = []
+        plainer(.group(pieces)).write(to: &bytes)
+        return Data(bytes)
+    }
 
     /// Rich text with its pictures in one piece of data, as macOS puts both on the clipboard.
     /// - Parameter plainer: the rich text offered beside it. macOS makes this kind from what it can show itself, so notes,

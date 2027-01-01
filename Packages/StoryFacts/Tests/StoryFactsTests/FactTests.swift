@@ -309,6 +309,24 @@ struct FactTests {
         ("There was a man in the cellar.", []),
         ("In the cellar there was a man.", []),
         ("There were two windows in the cellar.", ["look: two windows"]),
+        // Several words before the thing, with commas between them.
+        ("Mara's narrow, freckled, slightly crooked face turned to the door.", ["looks: narrow, freckled, slightly crooked face"]),
+        ("Mara had a narrow, freckled, slightly crooked face.", ["looks: a narrow, freckled, slightly crooked face"]),
+        ("Tom took Mara's, broad hands and all.", []),
+        ("Mara's brother, tall, freckled face and all, came in.", ["ties: Mara's brother"]),
+        // What a sentence ends with is about the only one in it.
+        ("Tom stood there for a while; a short, broad man, built like a barrel.", ["looks: a short, broad man, built like a barrel"]),
+        ("Tom waited by the door, a tall man.", ["looks: a tall man"]),
+        ("Mara waited by the door - a tall woman.", ["looks: a tall woman"]),
+        ("Mara sat very still — a thin, pale woman, wrapped in a blanket.", ["looks: a thin, pale woman"]),
+        ("Tom put on his coat. Tom took off his hat. Tom stood by the door, a tall woman.", []),
+        ("Tom stood by the door, a tall man beside him.", []),
+        ("Tom stood by the door; a tall man came in.", []),
+        ("Tom stood by the door; a tall man, tired and wet, came in.", []),
+        ("Tom waited for the ferryman, a tall man.", []),
+        ("Tom saw him at once, a tall man.", []),
+        ("Tom stood beside Mara, a tall child.", []),
+        ("Tom stood there, a man.", []),
     ]
 
     /// Causes behind wrong or missed facts, and what only looks like the ones that are read.

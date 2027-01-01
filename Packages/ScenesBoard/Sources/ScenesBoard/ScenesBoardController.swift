@@ -36,7 +36,7 @@ public final class ScenesBoardController: NSViewController, InPlaceOfPage, Board
     let panel = SmallPanel()
     private let edge = NamesAtEdge()
     /// Tests look at the menu instead.
-    lazy var showMenu: (NSMenu, CGPoint) -> Void = { [weak self] menu, place in menu.popUp(positioning: nil, at: place, in: self?.board) }
+    lazy var showMenu: (NSMenu, CGPoint) -> Void = { [weak self] menu, place in self.map { NSMenu.open(menu, at: place, in: $0.board) } }
 
     private static let more: BoardID = "more"
 

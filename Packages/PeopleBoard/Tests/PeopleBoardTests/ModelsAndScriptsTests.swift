@@ -33,7 +33,7 @@ import Testing
         // One that is paid is asked only once the author says so. Until then the board stays as it was.
         stage.reader.use(model("paid", [cousins], waits: true))
         try await check([.friends], "The second one is chosen")
-        #expect(stage.reader.waitingForAuthor?.ties != nil)
+        #expect(stage.reader.waitingForAuthor?[.ties] != nil)
         stage.reader.readNow()
         try await check([.family], "The second one has read")
         stage.reader.use(model("told", [friends]))

@@ -19,7 +19,8 @@ struct Score {
     var falseAlarms: [String] = []
     var nothing = Tally()
 
-    init(_ text: PracticeText, _ record: StoryRecord, _ reading: FactReading) {
+    /// - Parameter isReadWhole: somebody read the whole text, and may know whose something is that the rules have to ask.
+    init(_ text: PracticeText, _ record: StoryRecord, _ reading: FactReading, isReadWhole: Bool = false) {
         func name(_ who: Who?) -> String {
             guard case .item(let id)? = who, let entity = record.entity(id) else { return who == nil ? "" : "narrator" }
             return text.names.first { one in entity.names.contains { one.names.contains($0.text) } }?.who ?? entity.label
@@ -36,7 +37,7 @@ struct Score {
             ([fact.words] + fact.alsoAt).contains { $0.block == passage.block && $0.range.overlaps(passage.range) }
         }
         func fits(_ fact: Fact, _ mark: PracticeText.Mark) -> Bool {
-            fact.kind.name.string == mark.kind && name(fact.owner) == mark.who && how(fact) == mark.how
+            fact.kind.name.string == mark.kind && name(fact.owner) == mark.who && (how(fact) == mark.how || isReadWhole && mark.how == "open")
         }
         for (mark, passage) in marks where !mark.isOptional {
             let words = "\(mark.who) | \(mark.kind) | \(mark.words) | \(mark.how)"
