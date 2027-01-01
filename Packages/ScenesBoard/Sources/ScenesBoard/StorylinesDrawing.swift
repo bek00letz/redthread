@@ -90,15 +90,15 @@ enum StorylinesDrawing {
         ) { rect in
             let middle = rect.minY + min(size.height, StorylinesLayout.line) / 2
             if chapter.isHeading { return write(chapter.title, .title, ink, rect.minX + StorylinesLayout.pad, rect.width - StorylinesLayout.pad, middle: middle) }
-            let shape = NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6)
+            // Straight where the bar is: a round corner would hide the shortest ones, which it is there for.
             page.setFill()
-            shape.fill()
+            NSGraphicsContext.saveGraphicsState()
+            rect.clip()
+            NSBezierPath(roundedRect: CGRect(x: rect.minX - 6, y: rect.minY, width: rect.width + 6, height: rect.height), xRadius: 6, yRadius: 6).fill()
+            NSGraphicsContext.restoreGraphicsState()
             if block.length > 0 {
-                NSGraphicsContext.saveGraphicsState()
-                shape.addClip()
                 length.setFill()
                 CGRect(x: rect.minX, y: rect.minY, width: 4, height: max(block.length, 1)).fill()
-                NSGraphicsContext.restoreGraphicsState()
             }
             if !chapter.number.isEmpty { write(chapter.number, .quiet, ink, rect.minX + 6, title.minX - 16, middle: middle, .right) }
             write(chapter.title, .title, .labelColor, rect.minX + title.minX, title.width, middle: middle)

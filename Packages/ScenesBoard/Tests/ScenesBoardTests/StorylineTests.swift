@@ -211,6 +211,36 @@ struct StorylineTests {
         #expect(layout.blocks.last!.frame.maxY <= 680)
     }
 
+    /// Its length is the one thing the bar says, so no point of it may be lost at the corner.
+    @Test func theBarOfAShortChapterShowsAllOfItsLength() async throws {
+        let stage = try await StorylineStage(StoryBooks.mystery()), layout = stage.page.layout
+        for (chapter, block) in zip(stage.page.book.chapters, layout.blocks) where block.length < block.frame.height {
+            let map = try drawn(StorylinesDrawing.chapter(chapter, block, title: layout.title, words: layout.words), block.frame.size)
+            let bar = try (0..<map.pixelsHigh).count { try #require(map.colorAt(x: 0, y: $0)) != #require(map.colorAt(x: 5, y: $0)) }
+            #expect(abs(CGFloat(bar) - max(block.length, 1)) <= 1, "\(chapter.title): \(bar) of \(block.length)")
+        }
+    }
+
+    /// Whatever order the places come in, the line that joins two dots passes below every line between them.
+    @Test func aJoiningLineIsBrokenAtEveryLineItPasses() throws {
+        let map = try drawn(StorylinesDrawing.row(first: 20, last: 180, gaps: [140, 60, 100], thin: 1, isQuiet: false), CGSize(width: 200, height: 4))
+        func isDrawn(_ x: Int) throws -> Bool { try #require(map.colorAt(x: x, y: 2)).alphaComponent > 0.1 }
+        for x in [60, 100, 140] { #expect(try !isDrawn(x)) }
+        for x in [40, 80, 120, 160] { #expect(try isDrawn(x)) }
+    }
+
+    private func drawn(_ drawing: BoardDrawing, _ size: CGSize) throws -> NSBitmapImageRep {
+        let map = try #require(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width.rounded(.up)), pixelsHigh: Int(size.height.rounded(.up)), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: map)
+        drawing.draw(CGRect(origin: .zero, size: size))
+        NSGraphicsContext.restoreGraphicsState()
+        return map
+    }
+
     @Test func aLongBookStartsWithoutNamesAndCanHaveThem() async throws {
         let stage = try await StorylineStage(StoryBooks.long(120, 5, lines: 20)), dots = stage.page.layout.y.count
         #expect(stage.page.layout.isLong && !stage.page.layout.showsNames && dots == 600)

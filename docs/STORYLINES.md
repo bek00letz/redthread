@@ -31,7 +31,7 @@ Each is one undo. A label in use is a storyline without any work, except "Needs 
 - **Scenes without a place in the book** are below it, under "Not placed". A line doesn't go there, because nobody knows when they happen.
 - **No colour of alarm, no number of open ends, no score.**
 
-**Measured** with 120 chapters, 600 scenes and 20 storylines, in a build for testing: 0.04 seconds to work out and lay out, 0.15 seconds to draw for the first time.
+**Measured** with 120 chapters, 600 scenes and 20 storylines, in a build for testing: 0.05 seconds to work out and lay out, 0.13 seconds to draw for the first time, 0.15 seconds to put a scene on a storyline.
 
 ## Left to do
 
