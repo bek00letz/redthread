@@ -102,13 +102,27 @@ struct Pictures {
         table.board.viewport = BoardViewport(center: table.board.viewport.center, zoom: 0.4)
         try write(table.page.view, "far-\(name)")
 
-        let side = NSView(frame: CGRect(x: 0, y: 0, width: 280, height: 250)), own = OwnPinsView(table.desk, heading: "In your head", margin: 20)
-        side.appearance = NSAppearance(named: appearance)
-        side.wantsLayer = true
-        side.addSubview(own)
-        NSLayoutConstraint.activate([own.leadingAnchor.constraint(equalTo: side.leadingAnchor), own.trailingAnchor.constraint(equalTo: side.trailingAnchor), own.topAnchor.constraint(equalTo: side.topAnchor)])
-        own.show(table.larkhouse)
-        try write(side, "card-\(name)")
+        // The part of a card that is for the author: nothing yet, some, a long one and many, and while they write.
+        for (kind, notes) in [
+            ("empty", []), ("some", ["She writes the letters at night, and burns every second one.", "Salt"]),
+            ("long", [String(repeating: "He worked on the boats before the war, and never says with whom. ", count: 9)]), ("many", (1...10).map { "Note \($0), about the lamp and who was with her." }),
+        ] {
+            let table = try Table(appearance: appearance), side = NSView(frame: CGRect(x: 0, y: 0, width: 280, height: kind == "many" ? 480 : 320)), own = OwnPinsView(table.desk, heading: "In your head", margin: 20)
+            for note in notes { try table.desk.addNote(note, belongingTo: table.larkhouse) }
+            if kind == "some" { try table.desk.pin([#require(.picture(InventedText.drawing(width: 60, height: 40), name: "The boat"))], belongingTo: table.larkhouse) }
+            (own.most, own.lines) = (.greatestFiniteMagnitude, 8)
+            side.appearance = NSAppearance(named: appearance)
+            side.wantsLayer = true
+            side.addSubview(own)
+            NSLayoutConstraint.activate([own.leadingAnchor.constraint(equalTo: side.leadingAnchor), own.trailingAnchor.constraint(equalTo: side.trailingAnchor), own.topAnchor.constraint(equalTo: side.topAnchor)])
+            own.show(table.larkhouse, named: "Larkhouse")
+            try write(side, "card-\(kind)-\(name)")
+            guard kind == "empty" || kind == "some" else { continue }
+            own.writeNew()
+            try write(side, "card-\(kind)-begun-\(name)")
+            own.page?.insertText("The lamp was lit every night but one, and nobody in the village will say which night that was.", replacementRange: NSRange(location: 0, length: 0))
+            try write(side, "card-\(kind)-written-\(name)")
+        }
 
         let owners = OwnerPage(table.choices, chosen: [table.ilse]) { _ in }
         owners.loadView()

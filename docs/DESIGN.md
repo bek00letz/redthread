@@ -244,9 +244,15 @@ Decided by the author: cards are coloured by kind, and both kinds and colours ca
 
 Decided by the author from mockups.
 
-- **Facts first.** Short labelled facts, each with its chapter. Clicking one goes to its sentence.
+- **What the author knows first, then the facts, then the names.** The first is what they came for, and it has the same place on every card, however much the book says. The whole card scrolls as one, and only a question stays at the foot.
+- **Facts** are short and labelled, each with its chapter. Clicking one goes to its sentence.
 - **What is only concluded says so.** "Short" stands in the letters of the app, not of the book, and below it "Concluded from" with the author's words. Everything else about the row is the same.
 - **In your head** is a part of the same card, for what the author knows and has not written. Each note says whether it is on the page yet.
+  - **There is always one more line,** "Write what you know about Mika…". A click, and they write right there on a yellow note that grows with the words. Escape or a click elsewhere ends it, and an empty one leaves nothing behind. It is one line, never a form.
+  - A note that is there already is written in its place too. A long one is cut after eight lines and ends with "…", so nobody takes a part for the whole.
+- **From the page to a card:** a right click on a name has "Show Mika’s card" on top, whichever of their names it is. ⌃⌘C with the cursor in a name does the same, and elsewhere opens the list. Where several have the name and nobody knows who is meant, both lead to where the author can say so.
+- **Words of the page go on a card without opening it:** "Add to a card" in a right click, with whoever the paragraph is about first, and then what the words are about. The bar says where they went, and the page stays as it is. A card without facts says that this is how one comes there.
+- **None of this shows itself on the page.** It is in the menu of a right click, and nowhere before.
 - **Doubt is a question on the card,** such as "Is this about Ilse?", with Yes and No. It never interrupts writing.
 - **A small × on every question** is for not wanting it, whatever the reason: it doesn't matter, it is about something else, or the app misread. It is not asked again unless those words change, and undo brings it back. It takes nothing off the card. Leaving the card without an answer is "not now", so that needs no button: the question is there the next time.
 - **A contradiction shows both sentences.** Clicking the wrong one goes there to change it. "Both are right" and the × are the only buttons.

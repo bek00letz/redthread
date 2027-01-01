@@ -187,6 +187,7 @@ private final class ScenePage: NSViewController {
         self.jotting = jotting
         taker = TakingView(desk)
         ownPins = OwnPinsView(desk, heading: nil, margin: PanelHeading.margin)
+        ownPins.taker = taker
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -218,6 +219,7 @@ private final class ScenePage: NSViewController {
     func show(_ name: PlaceName?, _ subjects: [Subject]) {
         loadViewIfNeeded()
         subject = subjects.first
+        // There is a place to write above already.
         ownPins.show(subject, with: Array(subjects.dropFirst()))
         heading.say(name?.title ?? "", tip: name.map { [$0.title, $0.chapter].compactMap { $0 }.joined(separator: "\n") })
     }

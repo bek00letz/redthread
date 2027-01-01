@@ -211,11 +211,12 @@ final class WritingMenu: NSObject, NSMenuDelegate {
     /// - Parameters:
     ///   - canSetLoose: whether words are selected that can wait as a scene of their own.
     ///   - name: whose name was clicked.
-    static func pageItems(canSetLoose: Bool = false, name: ItemID? = nil) -> [NSMenuItem] {
+    ///   - adding: what puts the selected words on somebody's card.
+    static func pageItems(canSetLoose: Bool = false, name: ItemID? = nil, adding: NSMenuItem? = nil) -> [NSMenuItem] {
         let item = showStyles()
         // Shortcuts belong in the menu bar.
         item.keyEquivalent = ""
-        return (name.map { [ProjectSplitController.renameEverywhereItem($0)] } ?? []) + (canSetLoose ? [setLoose()] : []) + [item]
+        return [adding].compactMap(\.self) + (name.map { [ProjectSplitController.renameEverywhereItem($0)] } ?? []) + (canSetLoose ? [setLoose()] : []) + [item]
     }
 
     /// Below the others, for a right click on a picture. Deleting it from the text is what the Delete key does.

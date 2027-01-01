@@ -36,6 +36,8 @@ final class PeopleController: NSViewController, KeyboardKeeper {
     }
     /// Shows every place a name stands at. What is done afterwards is for the way back.
     var onFind: (String) -> Void = { _ in }
+    /// Words of the page are on a card that can't be seen now.
+    var onAdded: (_ words: String, _ name: String, ItemID) -> Void = { _, _, _ in }
     /// Brings somebody to the pinboard.
     var onShowOnPinboard: (Subject) -> Void = { _ in }
     /// Before anything is kept, so that a letter being composed and the last words typed are in the book first.
@@ -270,6 +272,31 @@ final class PeopleController: NSViewController, KeyboardKeeper {
         listPage.list.choose(reader?.reading.map { .entry($0.current(id)) })
     }
 
+    /// Whose name these words are, or the caret is in, whichever of their names it is.
+    func name(at place: ProjectSession.Place) -> ItemID? {
+        if let found = reader?.name(at: place) { return found }
+        // A right click takes "Mika’s" as one word, and only the beginning of it is the name.
+        guard !place.range.isEmpty, let text = session.project.sections[place.section]?.plainText as NSString?, text.length >= place.range.upperBound,
+              text.substring(with: NSRange(place.range)).rangeOfCharacter(from: .whitespacesAndNewlines) == nil else { return nil }
+        return reader?.name(at: .init(section: place.section, range: place.range.lowerBound..<(place.range.lowerBound + 1)))
+    }
+
+    /// What a menu calls the way to somebody's card. Nil if there is none.
+    func cardTitle(_ id: ItemID) -> String? {
+        guard let entity = reader?.reading?.entity(id) else { return nil }
+        let name = entity.label.count > 32 ? entity.label.prefix(30) + "…" : entity.label
+        return isUnclear(entity.id) ? "Which \(name) is this?" : "Show \(name)’s card"
+    }
+
+    /// Several have this name, and nobody has said yet which of them is meant here.
+    private func isUnclear(_ id: ItemID) -> Bool { reader?.reading?.record.sharedName(of: id)?.rest == id }
+
+    /// From a name on the page. Where it can't be known who that is, it leads to where the author can say so.
+    func openCard(named id: ItemID) {
+        openCard(id)
+        if isUnclear(id) { tellApart(id) }
+    }
+
     /// Whoever has the card may get another name, or the old one back. The card stays with them.
     /// - Parameter names: the new one and the old one.
     func follow(_ id: ItemID, names: [String]) {
@@ -316,6 +343,30 @@ final class PeopleController: NSViewController, KeyboardKeeper {
         keep { try reader?.answer(question.question, reply) }
     }
 
+    /// For words of the page: whose card they go on, without that card being open, and as what. Nil if there is nobody yet.
+    func addingItem(_ words: Passage, in section: SectionID) -> NSMenuItem? {
+        guard session.isEditable, let reader, let reading = reader.reading else { return nil }
+        let choices = CardChoices(for: words, in: section, reading, session.project, follow: reader.place)
+        func kinds(_ choice: CardChoices.Choice, _ title: String) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            item.submenu = NSMenu()
+            item.submenu?.items = choice.kinds.map { kind in .doing(kind.title) { [weak self] in self?.add(words, to: choice, as: kind) } }
+            return item
+        }
+        guard let first = choices.all.first else { return nil }
+        if choices.all.count == 1 { return kinds(first, "Add to \(first.name)’s card") }
+        let item = NSMenuItem(title: "Add to a card", action: nil, keyEquivalent: "")
+        item.submenu = NSMenu()
+        item.submenu?.items = choices.likely.map { kinds($0, $0.name) } + (choices.likely.isEmpty || choices.others.isEmpty ? [] : [.separator()]) + choices.others.map { kinds($0, $0.name) }
+        return item
+    }
+
+    /// The author stays on the page. Where the card can be seen it shows the words, and otherwise the bar says where they went.
+    private func add(_ words: Passage, to choice: CardChoices.Choice, as kind: StoryCard.Choice) {
+        guard keep({ try reader?.keep([.fact(words, of: choice.id, kind.kind, nil)]) }) else { return }
+        if !isShown || cardPage.view.isHidden || open.flatMap({ reader?.reading?.current($0) }) != choice.id { onAdded(words.short, choice.name, choice.id) }
+    }
+
     private func correct(_ answer: StoryCard.Correction.Answer) {
         if case .tellApart(let id) = answer { return tellApart(id) }
         keep {
@@ -347,15 +398,23 @@ final class PeopleController: NSViewController, KeyboardKeeper {
         return items + (items.isEmpty ? [] : [.separator()]) + [.doing("Let go of this answer") { [weak self] in self?.keep { try self?.reader?.forget(lost.id) } }]
     }
 
-    private func keep(_ work: () throws -> Void) {
+    /// - Returns: whether it is kept.
+    @discardableResult
+    private func keep(_ work: () throws -> Void) -> Bool {
+        var isKept = false
         beforeKeeping()
         session.attention.turned()
-        do { try work() } catch AnswerProblem.wordsChanged {
+        do {
+            try work()
+            isKept = true
+        } catch AnswerProblem.wordsChanged {
             NSSound.beep()
             refresh()
-            return apartPage.view.isHidden ? cardPage.foot.sayWordsChanged() : apartPage.sayWordsChanged()
+            if apartPage.view.isHidden { cardPage.foot.sayWordsChanged() } else { apartPage.sayWordsChanged() }
+            return false
         } catch { NSSound.beep() }
         refresh()
+        return isKept
     }
 
     // MARK: Several with one name
