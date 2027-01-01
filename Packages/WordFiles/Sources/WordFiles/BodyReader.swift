@@ -225,8 +225,13 @@ final class BodyReader {
         paragraph.role = style.role
         paragraph.styleName = style.name
         // Said on the paragraph itself, this counts more than its style.
-        if let level = own.headingLevel, case .plain = style.role, level > 0 { paragraph.role = .heading(level) }
-        if own.headingLevel == 0, case .heading = style.role { paragraph.role = .plain }
+        paragraph.levelFrom = style.levelFrom
+        let onItself = "on the paragraph, " + style.name
+        if let level = own.headingLevel, case .plain = style.role, level > 0, !styles.ignored.contains(onItself) {
+            paragraph.role = .heading(level)
+            paragraph.levelFrom = onItself
+        }
+        if own.headingLevel == 0, case .heading = style.role { (paragraph.role, paragraph.levelFrom) = (.plain, nil) }
         paragraph.startsPage = flow.startsPage || format.startsPage == true
         paragraph.marks = flow.marks
         flow.startsPage = false

@@ -26,7 +26,7 @@ extension BookReader {
     ///
     /// The question is gone from `questions` at once, and back after an undo. The new reading follows.
     public func answer(_ question: BookQuestion, _ reply: Reply) throws {
-        guard question.replies.contains(reply), let reading else { throw AnswerProblem.notAnAnswer }
+        guard let reading, question.takes(reply, in: reading) else { throw AnswerProblem.notAnAnswer }
         settled(question, by: try keep(meaning(of: reply, to: question, reading), instead: reading.putOff[question.id]))
     }
 

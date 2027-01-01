@@ -12,6 +12,8 @@ struct ReadBlock: Sendable {
     var language: LanguageTag
     var text: String
     var words: [Word]
+    /// What is in italics, in UTF-16.
+    var emphasised: [Range<Int>] = []
     var kind = BlockKind.paragraph
     var role = Role.text
     /// Whether a new piece must begin here.
@@ -56,7 +58,25 @@ struct ReadBlock: Sendable {
             if SceneWords.openings.contains(words[0].key.lowercased()) { return .sceneHeading }
             return isOpen && words.count <= 6 && next.map { !$0.isShouted && !$0.words.isEmpty && $0.section == section } == true ? .cue : .title
         }
-        return isOpen && words.count > 2 && words.count(where: \.isCapitalised) * 3 >= words.count * 2 ? .title : .text
+        guard isOpen, words.count > 2 else { return .text }
+        // "The Garrison in the Stockade": small words have no capital in a heading either.
+        let rules = NameLanguage.of(language.description), long = words.filter { $0.isCapitalised || !rules.isJoint($0.key) && !rules.definite.contains($0.key) }
+        return long.count(where: \.isCapitalised) * 3 >= long.count * 2 ? .title : .text
+    }
+}
+
+extension TextBlock {
+    /// The runs in italics, those together that follow each other.
+    fileprivate var emphasised: [Range<Int>] {
+        var runs: [Range<Int>] = [], at = 0
+        for inline in inlines {
+            let end = at + inline.length
+            if case .text(_, let marks) = inline, marks.styles.contains(.emphasis) {
+                if let last = runs.last, last.upperBound == at { runs[runs.count - 1] = last.lowerBound..<end } else { runs.append(at..<end) }
+            }
+            at = end
+        }
+        return runs
     }
 }
 
@@ -97,7 +117,7 @@ public enum Pieces {
                     if let capitals = form.capitals(block.kind, own), !words.contains(where: \.isCapitalised) { words = words.map { $0.shown(in: capitals) } }
                     result.append(ReadBlock(
                         id: block.id, section: id, chapter: chapter, world: world, language: own,
-                        text: text, words: words, kind: block.kind, opensPiece: opens && index == 0
+                        text: text, words: words, emphasised: block.emphasised, kind: block.kind, opensPiece: opens && index == 0
                     ))
                     // Footnotes and captions hold paragraphs of their own.
                     for inline in block.inlines {
@@ -169,6 +189,23 @@ public struct ReadingCache: Codable, Hashable, Sendable {
         /// The rules, and anything else that decides what they see.
         var by: String
         var names: [String: NameFinder.Signs]
+        /// Names of two halves, by themselves until the whole book has decided about them.
+        var phrases: [String: NameFinder.Phrase]
+
+        init(passage: String, by: String, _ look: NameFinder.Look) {
+            (self.passage, self.by, names, phrases) = (passage, by, look.names, look.phrases)
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            passage = try container.decode(String.self, forKey: .passage)
+            by = try container.decode(String.self, forKey: .by)
+            names = try container.decode([String: NameFinder.Signs].self, forKey: .names)
+            // A file from before there were any. `by` is another one then, so the passage is looked at again.
+            phrases = try container.decodeIfPresent([String: NameFinder.Phrase].self, forKey: .phrases) ?? [:]
+        }
+
+        var look: NameFinder.Look { NameFinder.Look(names: names, phrases: phrases) }
     }
 
     var answers: [String: Answer] = [:]

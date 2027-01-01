@@ -15,11 +15,12 @@ final class QuestionView: NSView {
         didSet {
             guard textSize != oldValue, let question else { return }
             self.question = nil
-            show(question, isAtOnce: true)
+            show(question, others, isAtOnce: true)
         }
     }
 
     private(set) var question: CardQuestion?
+    private var others: CardChoices?
     private let edge = NSBox(), scroll = MarginScroll(), stack = FlippedStack(), words = NSTextField(wrappingLabelWithString: "")
     private let remark = NSTextField(wrappingLabelWithString: "These words were just changed. They are being read again.")
     private let close = CloseButton()
@@ -81,10 +82,11 @@ final class QuestionView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    func show(_ new: CardQuestion?, isAtOnce: Bool) {
-        guard new != question else { return }
+    /// - Parameter others: who else can be the answer, for a question that asks who.
+    func show(_ new: CardQuestion?, _ others: CardChoices? = nil, isAtOnce: Bool) {
+        guard new != question || others != self.others else { return }
         let isAnother = new?.id != question?.id
-        question = new
+        (question, self.others) = (new, others)
         remark.isHidden = true
         if let new { fill(new) }
         guard isAnother else { return }
@@ -123,13 +125,17 @@ final class QuestionView: NSView {
             view.more = { [weak self] in self?.more() ?? [] }
             return view
         }
-        let answers = ButtonFlow(new.answers.map { answer in
-            let button = AnswerButton(title: answer.title, target: nil, action: nil)
-            button.controlSize = .regular
-            // It may be fading away already.
-            button.onPress = { [weak self] in if self?.question == new { self?.onAnswer(new, answer.reply) } }
-            return button
-        }, spacing: 6)
+        // It may be fading away already.
+        let answer: @MainActor (Reply) -> Void = { [weak self] reply in if self?.question == new { self?.onAnswer(new, reply) } }
+        var buttons = new.answers.map { one in AnswerButton(one.title) { _ in answer(one.reply) } }
+        if let others {
+            buttons.append(AnswerButton(others.title) { button in
+                @MainActor func items(_ some: [CardChoices.Choice]) -> [NSMenuItem] { some.map { one in .doing(one.name) { answer(.one(one.id)) } } }
+                let line: [NSMenuItem] = others.likely.isEmpty || others.others.isEmpty ? [] : [.separator()]
+                NSMenu.open(items(others.likely) + line + items(others.others), below: button, isAbove: true)
+            })
+        }
+        let answers = ButtonFlow(buttons, spacing: 6)
         stack.setViews(quotes + [words, remark, answers], in: .top)
     }
 
@@ -153,8 +159,22 @@ private final class FlippedStack: NSStackView {
 }
 
 private final class AnswerButton: NSButton {
-    var onPress: () -> Void = {} { didSet { (target, action) = (self, #selector(press)) } }
-    @objc private func press() { if !NSEvent.isSecondClick { onPress() } }
+    private let onPress: @MainActor (NSButton) -> Void
+
+    init(_ title: String, _ onPress: @escaping @MainActor (NSButton) -> Void) {
+        self.onPress = onPress
+        super.init(frame: .zero)
+        self.title = title
+        bezelStyle = .rounded
+        setButtonType(.momentaryPushIn)
+        controlSize = .regular
+        (target, action) = (self, #selector(press))
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    @objc private func press() { if !NSEvent.isSecondClick { onPress(self) } }
 }
 
 private final class CloseButton: FooterButton {

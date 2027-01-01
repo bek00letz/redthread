@@ -76,8 +76,9 @@ extension FactReader {
             if beside.contains(where: { found[$0].owner == fact.owner && isSame($0) }) { continue }
             if fact.conclusion == nil, let owner = fact.owner {
                 let isDenied = answers.contains { if case .notAbout(let place, let item, nil) = $0 { .item(item) == owner && fact.isDenied(at: place, nil) } else { false } }
-                if let index = beside.first(where: { found[$0].kind == fact.kind && found[$0].isOpen(to: owner) }), !isDenied {
-                    (found[index].owner, found[index].id.owner, found[index].candidates, found[index].judgement) = (owner, owner, [], fact.judgement)
+                let open = beside.filter { found[$0].isOpen && isSame($0) }
+                if !open.isEmpty, !isDenied {
+                    for index in open { (found[index].owner, found[index].id.owner, found[index].candidates, found[index].judgement) = (owner, owner, [], fact.judgement) }
                     continue
                 }
                 if beside.contains(where: { if case .item? = found[$0].owner { found[$0].kind == fact.kind } else { false } }) { continue }
@@ -100,16 +101,5 @@ extension FactReader {
             world: page.world, owner: .item(entity.id), candidates: [], kind: one.kind, words: words, sentence: page.sentence(of: first), saying: saying,
             isEarlier: one.isEarlier || finder.isToldAsPast(first...tokens.last!), judgement: Judgement(.likely, [.modelSuggests]), alsoAt: []
         )
-    }
-}
-
-extension Fact {
-    /// Whether nobody knows yet whose it is, and it may be theirs. "I" may be anybody with a name.
-    fileprivate func isOpen(to who: Who) -> Bool {
-        switch owner {
-        case nil: candidates.contains(who)
-        case .narrator: true
-        case .item: false
-        }
     }
 }

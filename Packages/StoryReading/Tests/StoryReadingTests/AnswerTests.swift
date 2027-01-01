@@ -2,6 +2,7 @@ import Foundation
 import PracticeBook
 import ProjectModel
 import ProjectSession
+import StoryCards
 import StoryFacts
 import StoryMemory
 import StoryTime
@@ -183,6 +184,24 @@ struct AnswerTests {
         #expect(left.about == [mara] && !left.replies.contains(.one(tom)))
         try reader.answer(left, .notOne(mara))
         try await wait { reader.isAtRest }
+        #expect(!reader.questions.contains(where: isWhose))
+        await reader.close()
+    }
+
+    /// The right one may be somebody the question never thought of.
+    @Test func wordsCanBeAboutSomebodyElse() async throws {
+        let text = "Tom looked up. The sailor turned round. His hair was red. “My name is Jorrit,” he said. They sat in Vell."
+        let names = [Suggestion.Name("Tom", .person), .init("Jorrit", .person), .init("Vell", .place)]
+        let reader = try await open([text], names), question = try #require(reader.questions.first(where: isWhose)), reading = try #require(reader.reading)
+        func id(_ name: String) throws -> ItemID { try #require(reading.record.entities.first { $0.label == name }).id }
+        let tom = try id("Tom"), jorrit = try id("Jorrit"), vell = try id("Vell")
+        let shown = try #require(StoryCard(tom, in: reading, questions: [question], follow: reader.place) { _ in "One" }?.question)
+        let others = try #require(CardChoices(besides: shown, reading, reader.session.project, follow: reader.place))
+        #expect(others.all.map(\.id) == [jorrit] && others.title == "No, Jorrit")
+        #expect(!question.canMean(vell, in: reading), "A place has no hair")
+        #expect(throws: AnswerProblem.self) { try reader.answer(question, .one(vell)) }
+        let after = try await settle(reader, .one(jorrit), isWhose)
+        #expect(after.facts(about: jorrit).contains { $0.judgement == .author } && after.facts(about: tom).isEmpty)
         #expect(!reader.questions.contains(where: isWhose))
         await reader.close()
     }

@@ -74,25 +74,35 @@ public struct WordManuscript: Sendable {
         }
         func xml(_ type: String) throws -> XMLNode? { try part(type).flatMap { try archive.xml($0) } }
 
-        let styles = try xml("styles").map(StyleSheet.init) ?? StyleSheet()
+        let style = try xml("styles"), first = style.map { StyleSheet($0) } ?? StyleSheet()
         // Only a description, so a book is never refused because of it.
         let about = try? archive.links(of: "").values.first { $0.type == "core-properties" && !$0.isExternal }
             .flatMap { try archive.xml(WordArchive.resolve($0.target, from: "")) }
-        let language = styles.isOurs ? about?.first("dc:language")?.text : nil
-        let reader = BodyReader(
-            archive: archive, styles: styles,
-            notes: try xml("footnotes"), endnotes: try xml("endnotes"), comments: try xml("comments"),
-            noteLinks: try part("footnotes").map { try archive.links(of: $0) } ?? [:],
-            endnoteLinks: try part("endnotes").map { try archive.links(of: $0) } ?? [:],
-            purpose: purpose
-        )
-        if let language, !language.isEmpty { reader.setBookLanguage(LanguageTag(name: ExactString(language))) }
-        let root = try archive.xml(main, streaming: "w:body") { node in
-            // The author may have thought better of a very long file.
-            try stopIfCancelled()
-            try reader.readTop(node, links: links)
+        let language = first.isOurs ? about?.first("dc:language")?.text : nil
+        let footnotes = try xml("footnotes"), endnotes = try xml("endnotes"), comments = try xml("comments")
+        func read(_ styles: StyleSheet) throws -> (BodyReader, XMLNode) {
+            let reader = BodyReader(
+                archive: archive, styles: styles,
+                notes: footnotes, endnotes: endnotes, comments: comments,
+                noteLinks: try part("footnotes").map { try archive.links(of: $0) } ?? [:],
+                endnoteLinks: try part("endnotes").map { try archive.links(of: $0) } ?? [:],
+                purpose: purpose
+            )
+            if let language, !language.isEmpty { reader.setBookLanguage(LanguageTag(name: ExactString(language))) }
+            let root = try archive.xml(main, streaming: "w:body") { node in
+                // The author may have thought better of a very long file.
+                try stopIfCancelled()
+                try reader.readTop(node, links: links)
+            }
+            guard let root, root.name == "w:document" else { throw WordFileError.damaged }
+            return (reader, root)
         }
-        guard let root, root.name == "w:document" else { throw WordFileError.damaged }
+        var (styles, (reader, root)) = (first, try read(first))
+        // Only then is it read again.
+        if !first.isOurs, let style, case let levels = TextLevels.found(in: reader.body.paragraphs), !levels.isEmpty {
+            styles = StyleSheet(style, ignoring: levels)
+            (reader, root) = try read(styles)
+        }
 
         var margins: [XMLNode] = []
         for link in links.values.sorted(by: { $0.target < $1.target })

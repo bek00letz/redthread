@@ -118,6 +118,8 @@ struct DraftParagraph: Hashable, Sendable {
     var styleName = ""
     /// 1 is the largest.
     var headingLevel: Int?
+    /// What gave it its level, when nothing else says that it is a heading.
+    var levelFrom: String?
     var hasAutomaticNumber = false
     var startsPage = false
     /// A line drawn across the page instead of text.
@@ -167,4 +169,27 @@ struct DraftParagraph: Hashable, Sendable {
 extension Unicode.Scalar {
     /// A space, or a sign that only tells a program something, such as where a line may be divided.
     fileprivate var isUnseen: Bool { properties.isWhitespace || properties.isDefaultIgnorableCodePoint }
+}
+
+/// Pages and others give the text itself a level of the outline, so every paragraph would be a chapter. Whatever most of a book is
+/// written in is its text, and no title, whatever level it has. A style that is called a heading is always one.
+enum TextLevels {
+    static func found(in drafts: [DraftParagraph]) -> Set<String> {
+        var all = 0, letters: [String: Int] = [:], asText: [String: Int] = [:]
+        for draft in drafts where !draft.isBlank {
+            let words = draft.block.plain.trimmingCharacters(in: .whitespacesAndNewlines), count = words.utf16.count
+            all += count
+            guard let from = draft.levelFrom else { continue }
+            letters[from, default: 0] += count
+            if readsLikeText(words) { asText[from, default: 0] += count }
+        }
+        // A plan that is nothing but titles has no text either, and keeps them.
+        return Set(letters.filter { from, count in count * 2 > all && asText[from, default: 0] * 2 > count }.keys)
+    }
+
+    private static func readsLikeText(_ words: String) -> Bool {
+        if words.utf16.count > 100 { return true }
+        let end = words.reversed().first { !"”“\"’'»«)".contains($0) }
+        return end.map { ".!?…。！？".contains($0) } ?? false
+    }
 }

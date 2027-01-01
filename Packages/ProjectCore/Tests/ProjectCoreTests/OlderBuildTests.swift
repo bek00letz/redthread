@@ -5,27 +5,32 @@ import Testing
 
 private let olderBuild = ProcessInfo.processInfo.environment["OLDER_BUILD"].map { URL(filePath: $0) }
 
+/// Since 1.3 a build knows the board, and treats it as this one does. One from before leaves it alone.
+private let knowsTheBoard = olderBuild != nil && (try? ask(["knows"])) != ["1.2"]
+
+private struct Failure: Error, CustomStringConvertible { let description: String }
+
+/// What the older build says, line by line.
+private func ask(_ arguments: [String]) throws -> [String] {
+    let process = Process(), output = Pipe(), errors = Pipe()
+    process.executableURL = try #require(olderBuild)
+    process.arguments = arguments
+    process.standardOutput = output
+    process.standardError = errors
+    try process.run()
+    let said = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    let error = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    process.waitUntilExit()
+    guard process.terminationStatus == 0 else { throw Failure(description: "\(arguments.prefix(1)) failed: \(error)") }
+    return said.split(separator: "\n").map(String.init)
+}
+
 /// Books written by this code, in the hands of a build that people have. That build is a program of its own, made from
 /// its own code by `Tools/OlderBuild/run.py`, which runs these tests. Without it they are skipped.
 @Suite("With the builds people have", .enabled(if: olderBuild != nil, "Run Tools/OlderBuild/run.py"))
 struct OlderBuildTests {
-    struct Failure: Error, CustomStringConvertible { let description: String }
-
-    /// What the older build says, line by line.
     @discardableResult
-    private func older(_ arguments: String...) throws -> [String] {
-        let process = Process(), output = Pipe(), errors = Pipe()
-        process.executableURL = try #require(olderBuild)
-        process.arguments = arguments
-        process.standardOutput = output
-        process.standardError = errors
-        try process.run()
-        let said = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        let error = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw Failure(description: "\(arguments.prefix(1)) failed: \(error)") }
-        return said.split(separator: "\n").map(String.init)
-    }
+    private func older(_ arguments: String...) throws -> [String] { try ask(arguments) }
 
     private func contents(_ url: URL) throws -> [String: Data] {
         try FileManager.default.subpathsOfDirectory(atPath: url.path).reduce(into: [:]) { found, path in
@@ -195,6 +200,7 @@ struct OlderBuildTests {
         try pinned.book.package.project.labelThread(#require(pinned.book.package.project.board?.threads.first).id, "Mara, same day?")
         try pinned.book.package.save(to: pinned.book.file, options: Self.options)
         pinned.book.package.keepVersion(named: "Before renaming", at: PictureRoomTests.start, ids: &pinned.book.ids)
+        let before = pinned.book.package.project.board
         try pinned.book.package.project.rename(pinned.book.package.project.texts.compactMap { text in
             let range = (text.text.string as NSString).range(of: "Mara")
             return range.location == NSNotFound ? nil : .init(text.place, was: text.text, parts: [.init(range.location..<range.location + range.length, "Ondine")])
@@ -214,11 +220,11 @@ struct OlderBuildTests {
         let now = pinned.book.package.project
         #expect(now.board == kept.board && now.pages == kept.pages && now.title == kept.title && now.author == kept.author && pinned.book.package.notices == [])
         #expect(now.sections[pinned.book.chapter]?.plainText.contains("Ondine mends boats.") == true)
-        // Going back there brings the old name back in the text. The board is of today.
+        // Going back there brings the old name back in the text. The board goes back with it, or is of today where it isn't known.
         try older("back", pinned.path, "Before renaming")
         try pinned.book.reopen()
         #expect(pinned.book.package.project.sections[pinned.book.chapter]?.plainText.contains("Mara mends boats.") == true)
-        #expect(pinned.book.package.project.board == kept.board && pinned.book.package.notices == [])
+        #expect(pinned.book.package.project.board == (knowsTheBoard ? before : kept.board) && pinned.book.package.notices == [])
     }
 
     /// `related` and `not-related` came to 1.2 without a new number, and so may others.
@@ -313,8 +319,9 @@ struct OlderBuildTests {
         var opened = try ProjectPackage.open(book.file)
         opened.project.title = "Saved"
         try opened.save(options: Self.options)
-        let board = try Data(contentsOf: url)
-        #expect(try older("look", book.file.path) == ["editable"])
+        let board = try Data(contentsOf: url), look = try older("look", book.file.path)
+        // Whoever knows the board says what is wrong with it. The book is open all the same.
+        #expect(knowsTheBoard ? look.first == "editable" : look == ["editable"])
         try older("write", book.file.path, "There", "36")
         #expect(try Data(contentsOf: url) == board)
         // A broken one that was set aside for a new pin.
@@ -325,7 +332,7 @@ struct OlderBuildTests {
         #expect(try older("look", book.file.path).first == "editable")
     }
 
-    @Test("Its versions leave out the board, and going back to one, here or there, leaves the board alone")
+    @Test("Its versions have the board if it knows it, and going back to one without, here or there, leaves the board alone")
     func versions() throws {
         var pinned = try Pinned()
         let board = pinned.board, kept = pinned.book.package.project.board
@@ -340,16 +347,16 @@ struct OlderBuildTests {
         try pinned.book.reopen()
         let versions = pinned.book.package.versions().versions
         let theirs = try #require(versions.first { $0.name == "Made there" }), ours = try #require(versions.first { $0.name == "With a board" })
-        #expect(theirs.parts["board.json"] == nil && ours.parts["board.json"] != nil)
+        #expect((theirs.parts["board.json"] != nil) == knowsTheBoard && ours.parts["board.json"] != nil)
         try pinned.book.package.project.removePins(Set(try #require(kept).pins.map(\.id)))
         let empty = pinned.book.package.project
         pinned.book.package.project.goBack(to: pinned.book.package.project(in: theirs).project, asIn: theirs)
-        #expect(pinned.book.package.project.board == empty.board)
+        #expect(pinned.book.package.project.board == (knowsTheBoard ? kept : empty.board))
         pinned.book.package.project.goBack(to: pinned.book.package.project(in: ours).project, asIn: ours)
         #expect(pinned.book.package.project.board == kept)
     }
 
-    @Test("It takes no picture out of a book with a board, because it can't know what the board needs")
+    @Test("It takes no picture out of a book with a board, because it can't know what the board needs", .enabled(if: !knowsTheBoard, "It knows the board"))
     func pictures() throws {
         let pinned = try Pinned(), before = try contents(pinned.book.file)
         for name in [pinned.pdf, pinned.scan, pinned.book.older] {

@@ -8,6 +8,9 @@ public struct NameWords: Hashable, Sendable {
     public private(set) var fond: Set<String>
     /// "The elder"
     private(set) var endings: Set<String>
+    /// "Wardens of the North", "Duke of Vell": one name whose words are no names, whoever or whatever has it. The memory finds
+    /// these in the book.
+    private(set) var wholes: Set<String> = []
 
     /// Those of any book, and of books in these languages.
     public init(in languages: some Sequence<String> = []) {
@@ -23,7 +26,15 @@ public struct NameWords: Hashable, Sendable {
         telling.formUnion(other.telling)
         fond.formUnion(other.fond)
         endings.formUnion(other.endings)
+        wholes.formUnion(other.wholes)
     }
+
+    mutating func note(whole words: [String]) { wholes.insert(Self.key(words)) }
+
+    /// Whether these words are one name that can't be taken apart.
+    func isWhole(_ words: [String]) -> Bool { !wholes.isEmpty && words.count > 2 && wholes.contains(Self.key(words)) }
+
+    private static func key(_ words: [String]) -> String { words.joined(separator: " ").lowercased().replacing("'", with: "\u{2019}") }
 
     /// Whether the word only says something of whoever has the name after it. Somebody may be called that as well, as Arthur
     /// Young is, so it says nothing of a word that stands alone.
@@ -46,6 +57,12 @@ public struct NameParts: Hashable, Sendable {
     public init(_ name: String, _ known: NameWords) { self.init(name.split(whereSeparator: \.isWhitespace).map(String.init), known) }
 
     public init(_ words: [String], _ known: NameWords) {
+        if known.isWhole(words) {
+            name = [words.joined(separator: " ")]
+            // "Duke of Vell": that the Duke is he is known all the same.
+            if let joint = words.firstIndex(where: { $0.first!.isLowercase }), joint > 0, known.titles.contains(Self.plain(words[joint - 1])) { titles = [Self.plain(words[joint - 1])] }
+            return
+        }
         var rest = words[...]
         // A word that describes needs somebody to describe. A title may be all there is.
         while let first = rest.first {
