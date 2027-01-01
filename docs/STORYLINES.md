@@ -1,6 +1,6 @@
 # The Storylines board
 
-Status: a proposal. Nothing is built. The pictures are `built-storylines-*.png`, each light and dark, kept outside the repository, and the book in them is invented. **The third round, at the end of this page, is open.** It adds a second way to look and takes back one rule: a scene can be moved here, as a plan.
+Status: a proposal. Nothing is built. The pictures are `built-storylines-*.png`, each light and dark, kept outside the repository, and the book in them is invented. **The newest proposal is the [fourth round](#fourth-round-two-places), at the end of this page.** The rounds before it are kept for their reasons and measurements.
 
 The author's words: "something more akin to the research board where you can move, tie strings to stuff, explain things", for what comes "from inside to the outside", and "more like Cluedo, less like Ludo". Scenes shows who is where, and the app draws it. **Storylines shows what the author means, and the author arranges it.**
 
@@ -104,7 +104,7 @@ The surface, the cards, strings with words, notes, undo, keyboard and VoiceOver 
 2. Is "was there" useful as it is, or too careful?
 3. May a scene have several labels everywhere?
 
-## Third round, open
+## Third round
 
 Eight pictures exist, `built-storylines-time-1` to `-8`. Nobody has decided on them yet. What is measured is said so below. The rest is thought and not tried.
 
@@ -177,29 +177,77 @@ Only with a button, and only for the book and the service the author agreed to. 
 2. By question first, or By time?
 3. Is trying an order worth more than the questions, and should it come first?
 
-## Fourth round: unfinished notes
+## Fourth round: two places
 
-Status: paused. Nothing is drawn or played through, and nothing here is a recommendation yet. This is the direction the thinking was taking.
+Status: a proposal, with pictures. Nothing is built. It replaces the recommendations of the rounds above. What was measured there still holds. The pictures are `round-4-*.png`, each light and dark, kept outside the repository. The book in them is invented, and made with three faults: it is front heavy, one storyline never ends, and one stretch is a tangle.
 
-The author on the third round: good, not great, perhaps the axes flipped, or something else altogether. So this round begins with the work and not with what the app can show.
+The author's words: "on the one hand to have like a war map where you can strategize and on the other hand to have a clean (yet detailed) overview of the entire storyline arcs to determine if your story is too weak, or too convoluted, if things tie off or you have loose ends". These are two kinds of work, and round 3 wanted one surface to do both.
 
-**The moments:** (a) an idea for a scene, where could it go and what has to come before, (b) what is open and what was I going to do about it, (c) what drags or is missing between here and there, (d) if I move this, what no longer holds, (e) who knows what by now, and who was where.
+### The overview (`1-overview`)
 
-- A sixth may come before all of them, above all with one chapter written: what do I write next, and what did I want it to do?
-- (e) is mostly asked while writing one scene, so it may belong beside that scene and not on a board.
+It draws itself. Nobody has to arrange anything, and nothing in it can be messy.
 
-**The candidates**
+- **The book goes down, as in the sidebar and on the page.** Each chapter is a block as tall as its text is long, with its words beside it. Names stay readable, also those of very short chapters, which to the right would be a few points wide.
+- **Beside it each storyline is a line,** with a dot at every scene that is about it. The names stand like stairs, so none is cut and the lines can be close together.
+- **Time is a word at its scene,** such as "Nine years earlier". The heading "As told" changes it to "As it happened", where the book says enough about time.
 
-1. **The book downwards, time to the right.** Titles can be read whole, and it scrolls like the sidebar. Suspicion: once the book goes down, time needs no axis, only a word beside each scene. *Treasure Island* has almost no words about time and would be one column. *Dracula* is its best case.
-2. **The free wall.** The pinboard already takes scenes, people, notes and threads. A second wall may not be needed, only "tidy" when asked. It can't show what is missing between two scenes.
-3. **The sidebar with room.** One list, the book downwards, with scenes not written yet in it as yellow cards. Beside it a line for each question, with a dot at each scene that touches it. A line that hasn't come out runs on to the foot, "Still open", where the author's note says what they meant to do. Time is a word beside the scene. No grid, no switch. This is the favourite so far.
+| The author wants to know | What they see |
+|---|---|
+| Is it front or back heavy? | Three tall blocks at the top, thin slices at the end |
+| Does everything tie off? | A tick where a storyline comes out. One that doesn't runs on to "Still open", below the book, beside what the author meant to do about it |
+| Is one away for long? | The line becomes dots, by the rule of the Scenes board |
+| Is it too convoluted? | A scene about several storylines joins them with a bar. Many bars close together are a tangle |
 
-**Ideas to test for the third**
+It shows and never grades: no colour of alarm, no score. Whether a storyline is *weak* can't be seen from dots. Only a model can say something about that, and only when asked.
 
-- Picking an idea says where the names in it first come up: "Ben Gunn: first in chapter 15". Plain search, no model.
-- Moving a scene could be the same move as in the sidebar, with undo, instead of a plan that is kept. What the text then owes goes to "Still open".
-- Its weak point: the dots of a question are the author's work. Search finds words, not questions. "Chart" or "map" is in 17 of 34 chapters, "coracle" in 5.
+### The plan (`2-plan`)
 
-**Material from *Treasure Island*, from a word search and not yet read closely:** Ben Gunn is first named in chapter 15 and then in 19, 20, 22, 23, 27, 30 and 32 to 34. Moving 15 behind 22 would be a good test for (d). Cheese is in 15, 19 and 25.
+It is the war map: the author's own wall, as messy as they like, and the app never tidies it. It has the questions with their scenes around them, as in the first round, with people, yellow notes and red threads. A coloured line only says that a scene is in that storyline. A thread is a thread, and there is no other kind. Words that don't fit are a small loop.
 
-**Still to do:** check the scenes against the text, play all moments through with each candidate in both states and count the steps, at most six pictures, one recommendation and what it gives up, and whether Storylines should be something smaller.
+It is only what the author brought there. Bringing a storyline brings its scenes.
+
+### How they are connected (`6-overview-with-the-plan`)
+
+**Both show the same storylines and scenes. The overview shows what is wrong, and the plan is where the author works out what to do.**
+
+- Whatever is picked in one is picked in the other. So the loose end is one click and the switch away from the wall where it can be thought about.
+- A scene put to a question in the plan gets its dot in the overview, and the other way round. It is the scene's label, so the sidebar knows it too.
+- An idea from the plan that gets a place in the book ("in chapter 9") stands in the overview as a yellow line between the chapters. It has no height, because it has no text.
+- **A scene is moved in the overview, and that is only tried.** Its words go with it. So the author sees whether the book is less front heavy and the end ties off before anything is changed.
+- Below the book stands what the text still owes: "Move “The envelope”" does it, with one undo, and "Write …" makes the scene and puts the cursor in it. What no longer fits after a move, such as "The next morning", is said there too.
+
+### Why this and not round 3
+
+- **Round 3 made time an axis.** Most books say little about time, so most of the grid was empty and the first look was one long row. As a word it costs nothing where it is missing.
+- **It showed every scene equally wide,** so nobody could see that a book is front heavy.
+- **Its rows were times, not storylines.** To see whether one ties off, the author had to pick it and follow it. Here all are seen together.
+- **It needed work before it showed anything.** Here the blocks, names, lengths and words about time are there from the first chapter on. Only the storylines are the author's.
+- **Novelists do it this way on paper.** [J. K. Rowling's sheet for *Order of the Phoenix*](https://www.openculture.com/2014/07/j-k-rowling-plotted-harry-potter-with-a-hand-drawn-spreadsheet.html) goes by chapter and keeps the subplots apart.
+
+What it gives up: the two orders of time side by side in one picture, and the arrow "Comes before", because an order is now tried where the order is seen.
+
+### Decided on the way, and why
+
+- **The overview is what opens first.** It has something to show without any work. The plan is empty until the author begins.
+- **The switch is small and at the bottom left,** and only there while Storylines is open. The window gets no button.
+- **A narrow window** (`3-overview-narrow`) drops the names of the scenes and moves the lines together. All three faults can still be seen.
+- **One storyline** (`4-one-storyline`) is one line, and its silent middle shows. No storyline at all leaves the blocks.
+- **An empty book** (`5-empty`) has two sentences and one button, which leads to the plan.
+
+### What the author has to do
+
+Nothing for the blocks. For a storyline: a name, one click for each scene about it, and one for where it comes out. A label that is used already brings its scenes. Searching for words can offer scenes, but it finds words and not questions: in *Treasure Island* "chart" or "map" is in 17 of 34 chapters. So this stays the real price.
+
+### Doubts
+
+- **Long books aren't drawn yet.** With names, about 25 chapters fit in a window of this size. Beyond that it has to scroll, or show blocks without names when seen whole.
+- **A chapter too short for its own name is drawn a little taller than it is.** In the picture 400 and 500 words look the same. The number beside it is exact.
+- **More than about ten storylines** need a way to put some aside.
+- Nobody has tried it with a real book. *Treasure Island* would be a good one.
+
+### In which order
+
+1. The overview with blocks, names, lengths and storylines from labels. It is useful alone.
+2. Several labels for a scene, "It comes out here", and "Still open". Without several labels there are no bars, and so no tangle to see.
+3. The plan, with the surface of the pinboard.
+4. Trying a move, and what the text owes.
