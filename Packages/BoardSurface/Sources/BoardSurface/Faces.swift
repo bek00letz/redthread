@@ -28,7 +28,8 @@ struct FaceDrawing {
         switch face {
         case .drawing(let drawing) where detail != .sign || drawing.isAlwaysDrawn:
             NSGraphicsContext.saveGraphicsState()
-            shape(rect).addClip()
+            // Words on the ground have no paper, and so no corners that could cut them.
+            if !drawing.isDecoration { shape(rect).addClip() }
             drawing.draw(rect)
             NSGraphicsContext.restoreGraphicsState()
         case .drawing(let drawing):

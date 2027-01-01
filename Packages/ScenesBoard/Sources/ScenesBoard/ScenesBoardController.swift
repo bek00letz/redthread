@@ -190,7 +190,7 @@ public final class ScenesBoardController: NSViewController, InPlaceOfPage, Board
                 row.name, shortName: row.shortName, detail: detail(of: index, focus), kind: row.kind, showsKind: false, icon: row.icon, color: row.color,
                 mark: LineColors.color(colors[index], isQuiet: false)
             )
-            if case .item(let id) = row.who, reader.dead.contains(id) { card.ended = nil }
+            if case .item(let id) = row.who, reader.dead.contains(id) { card.ended = "Died" }
             return BoardThing(id(of: row.who), frame: CGRect(origin: CGPoint(x: 0, y: layout.home(index) - ScenesLayout.cardSize.height / 2), size: ScenesLayout.cardSize), .card(card), isFixed: true)
         }
         for (index, stop) in cast.stops.enumerated() {
@@ -217,7 +217,7 @@ public final class ScenesBoardController: NSViewController, InPlaceOfPage, Board
                 let from = BoardThread.End.loose(piece.points[0]), to = BoardThread.End.loose(piece.points[piece.points.count - 1])
                 if case .away(let count) = piece.kind {
                     let words = "Away for \(cast.counted(count))", middle = CGPoint(x: (piece.points[0].x + piece.points[1].x) / 2, y: piece.points[0].y)
-                    return BoardThread(line, from: from, to: to, shape: .straight, style: .init(color, width: max(1.5, width * 0.4), isDashed: true), label: words, name: "\(name), \(words.lowercased())", way: [middle])
+                    return BoardThread(line, from: from, to: to, shape: .straight, style: .init(color, width: max(1.5, width * 0.4), isDashed: true), label: words, keepsWords: true, name: "\(name), \(words.lowercased())", way: [middle])
                 }
                 let between = piece.from == piece.to ? place(piece.from) : "\(place(piece.from)) to \(place(piece.to))"
                 // A way of its own, also where it goes straight on.
