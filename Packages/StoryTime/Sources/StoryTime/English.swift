@@ -41,9 +41,10 @@ extension TimeLanguage {
             // "Three days after this" is counted from what was just told.
             Rule(.later, "the $one following STOP"), Rule(.later, "START $after $n $unit END"), Rule(.later, "START $after a|an $one END"),
             Rule(.later, "at the end of $n $unit END"), Rule(.later, "at the end of a|an $one END"),
-            Rule(.later, "$many had? passed|elapsed STOP"), Rule(.later, "$many went by STOP"),
+            Rule(.later, "$many had? passed|elapsed|went by? STOP"),
         ] + amounts.flatMap { amount in
-            [" $after this", " had? passed|elapsed STOP", " had? passed|elapsed before|and|when", " went by STOP", " went by before|and|when"].map { Rule(.later, amount + $0) }
+            // "Three weeks passed." Not "since the fire", which is another place to count from.
+            [" $after this", " had? passed|elapsed|went by? STOP", " had? passed|elapsed|went by? before|and|when"].map { Rule(.later, amount + $0) }
         }
     }()
 

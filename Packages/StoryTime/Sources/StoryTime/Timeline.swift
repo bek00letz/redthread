@@ -146,8 +146,8 @@ public struct Timeline: Hashable, Sendable {
         var changes = Changes()
         /// Every scene of the book that has been written, in order.
         var scenes: [TimeOrder.Written] = []
-        /// Whose papers the head of an entry stands among, where a line above says it.
-        var hands: [TimeExpression.ID: String] = [:]
+        /// Whose papers a paragraph belongs to, where a line above it says so.
+        var hands: [BlockID: String] = [:]
 
         var expressions: [TimeExpression] { words.filter { !$0.isUnread } }
     }
@@ -156,7 +156,7 @@ public struct Timeline: Hashable, Sendable {
         let scenes = reading.scenes
         self.init(Input(
             words: reading.words(with: answers), answers: answers, isFactual: reading.isFactual, scenes: scenes,
-            hands: Dictionary(scenes.compactMap { one in one.opening.expression.flatMap { id in one.hand.map { (id, $0) } } }, uniquingKeysWith: { one, _ in one })
+            hands: Dictionary(scenes.flatMap { one in one.hand.map { hand in one.opening.blocks.map { ($0, hand) } } ?? [] }, uniquingKeysWith: { one, _ in one })
         ))
     }
 

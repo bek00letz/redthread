@@ -93,13 +93,6 @@ public struct TimeReader: Sendable {
                 Finder(block: block, section: section.id, world: world, isAside: false, ready: $0, names: names[block.id] ?? [])
             }
         }
-        let heads = Dictionary(known.openings.compactMap { one in one.expression.flatMap { one.isHead ? ($0, one.isQuoted) : nil } }, uniquingKeysWith: { one, _ in one })
-        for index in known.found.indices {
-            guard let isQuoted = heads[known.found[index].id] else { continue }
-            known.found[index].isHead = true
-            // The date above an entry belongs to no sentence, so nobody says or dreams it.
-            known.found[index].telling = isQuoted || known.found[index].telling == .letter ? .letter : .narrated
-        }
     }
 
     private func read(_ blocks: [TextBlock], in outer: LanguageTag, isAside: Bool, into known: inout TimeReading.Known) {
@@ -110,7 +103,9 @@ public struct TimeReader: Sendable {
                     block: block, section: known.section.id, world: known.world, isAside: isAside, ready: ready,
                     names: known.names[block.id] ?? []
                 )
-                known.found += finder.read()
+                var found = finder.read()
+                if !isAside { finder.markHead(&found) }
+                known.found += found
                 if !isAside, finder.tellsOfDays { known.lapses.insert(block.id) }
             } else if block.length > 0 {
                 known.unknown.insert(language)

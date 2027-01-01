@@ -12,6 +12,8 @@ struct Opening: Hashable, Sendable {
         case distance(Distance)
         /// The same day as the scene before. `isAfter` where the words also say that it is later on that day.
         case sameDay(isAfter: Bool)
+        /// "Later", "Midnight" or "10 p. m." alone: after the scene before, and on the next day if that one was later in its own.
+        case laterThatDay
         /// Later, and nobody says how much: "an hour later".
         case soon
     }
@@ -24,8 +26,6 @@ struct Opening: Hashable, Sendable {
     var clock: ClosedRange<Int>?
     /// "Later" and a date at the head of an entry count from the entry before, and a sentence from where the scene before ended.
     var isHead = false
-    /// It stands in quotation marks, as letters in a book often do.
-    var isQuoted = false
     var words: Passage?
     /// The expression the words are, if the timeline has one.
     var expression: TimeExpression.ID?
@@ -113,13 +113,12 @@ extension Opening {
         } else if let time = (0..<last + 1).lazy.compactMap(finder.soon).first {
             (when, words) = (.soon, finder.passage(time))
         } else if let later {
-            (when, words) = (.sameDay(isAfter: true), finder.passage(all[later].range))
+            (when, words) = (.laterThatDay, finder.passage(all[later].range))
         } else if mayBeClock, let hour {
-            take(.sameDay(isAfter: true), hour)
+            take(.laterThatDay, hour)
         }
         guard when != nil else { return }
         isHead = true
-        isQuoted = all[head[0]].isSpoken
         // Midnight is at both ends of a day, and "before morning" is none of its hours.
         if let hour, hour.date?.minute != nil {
             clock = hour.date?.clock
@@ -174,13 +173,25 @@ extension Opening {
         switch own.when {
         case .date(let date): self.title = date.weekday == nil || date.month != nil ? date : nil
         case .distance, .soon: titleStep = own.when
-        case .sameDay, nil: break
+        case .sameDay, .laterThatDay, nil: break
         }
         if headline == nil { (headline, isPaper) = reader.headline() }
     }
 }
 
 extension Finder {
+    /// Marks the date above an entry, "3 May. Ulm.", wherever in a scene the entry begins.
+    func markHead(_ found: inout [TimeExpression]) {
+        guard let last = head().last else { return }
+        for index in found.indices where found[index].passage.range.upperBound <= all[last].range.upperBound && !found[index].isUnread {
+            guard let date = found[index].date, date.month != nil && date.day != nil || date.years != nil else { continue }
+            found[index].isHead = true
+            // It belongs to no sentence, so nobody says or dreams it. Letters in a book often stand in quotation marks.
+            found[index].telling = all[0].isSpoken || found[index].telling == .letter ? .letter : .narrated
+            return
+        }
+    }
+
     /// The first words of a paragraph that are a head and no sentence: "3 May. Ulm." of "3 May. Ulm. We left early."
     /// Empty when it begins with a sentence.
     fileprivate func head() -> [Int] {

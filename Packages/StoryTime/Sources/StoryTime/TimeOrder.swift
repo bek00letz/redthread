@@ -118,7 +118,7 @@ extension TimeOrder {
             var days: ClosedRange<Int>? = begin(index)
             if written[index].opening.lasts { return nil }
             for moment in written[index].opening.blocks.flatMap({ times[$0] ?? [] }) {
-                guard let own = moment.expression, own.passage != written[index].opening.words, !own.isHead, own.telling == .narrated,
+                guard let own = moment.expression, own.passage != written[index].opening.words, own.telling == .narrated,
                       own.judgement.certainty >= .likely, let now = days else { continue }
                 switch own.meaning {
                 case .distance(let distance) where distance.isLater && !own.countsFromWords && !own.countsFromNext: days = distance.days(from: now)
@@ -169,7 +169,8 @@ extension TimeOrder {
                     }
                 } else if date.month != nil {
                     let from = lastDated[one.world]
-                    if let from, let days = date.days(after: places[from].days!, isOtherHand: written[from].hand != one.hand) {
+                    let isOther = from.map { written[$0].hand != nil && one.hand != nil && written[$0].hand != one.hand } ?? false
+                    if let from, let days = date.days(after: places[from].days!, isOtherHand: isOther) {
                         (places[index], scene.judgement) = (Place(line: places[from].line, days: days), scenes[from].judgement)
                         if places[index].line == Self.calendar { scene.days = days }
                     } else if let days = StoryDate(years: Self.someYear...Self.someYear, month: date.month, day: date.day).days {
@@ -187,6 +188,10 @@ extension TimeOrder {
                 case .distance(let distance):
                     let days = distance.days(from: 0...0)
                     step(from: before, distance.isLater ? .later : .earlier, days, countedFrom: start, judgement)
+                case .laterThatDay:
+                    let was = places[before].clock, isNext = was.flatMap { was in opening.clock.map { $0.upperBound <= was.lowerBound } } ?? false
+                    // An entry of a diary is on the day of the one before it. In a story the night may lie between.
+                    step(from: before, .later, isNext ? 1...1 : written[before].opening.isHead ? 0...0 : 0...1, countedFrom: start, judgement)
                 case .sameDay(let isAfter): step(from: before, isAfter ? .later : .sameDay, 0...0, countedFrom: start, judgement)
                 case .soon: step(from: before, .later, nil, countedFrom: nil, judgement)
                 }
@@ -221,6 +226,10 @@ extension TimeOrder {
             // "Later" at the head of an entry is on the day of the entry before.
             if scene.days == nil, opening.isHead, scene.step?.days == 0...0, places[index].line == Self.calendar { scene.days = places[index].days }
             places[index].clock = opening.clock
+            // "Same day, morning" after "3 May, evening" says two things that don't fit, and the order counts.
+            if let from = scene.step.flatMap({ step in written.firstIndex { $0.key == step.from } }), places[index].isBefore(places[from]) != (scene.step?.kind == .earlier) {
+                places[index].clock = nil
+            }
             scenes.append(scene)
             last[one.world] = index
             if scene.date?.month != nil || scene.days != nil, places[index].days != nil { lastDated[one.world] = index }

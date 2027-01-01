@@ -41,6 +41,18 @@ struct OrderTests {
         #expect(signs(found) == "<<<")
     }
 
+    /// Several entries in one chapter without scenes.
+    @Test func everyEntryHasItsDay() throws {
+        let story = try Story("3 May 1893.—We left.\n\n5 May.—Rain.", "I dreamed of home.\n\n28 December.—Snow.\n\n2 January.—I dreamed of Ulm.\n\nOn 1 February it rained.\n\n3 June.—Sun.")
+        let found = Timeline(TimeReader().read(story.project))
+        func day(_ words: String) -> String { found.moment(at: story.passage(words))?.placement.description ?? "nowhere" }
+        #expect(["5 May", "28 December", "2 January", "1 February", "3 June"].map(day) == ["1893-05-05", "1893-12-28", "1894-01-02", "1894-02-01", "1894-06-03"])
+        #expect(found.mismatches.isEmpty)
+        let moved = try #require(found.consequences(of: .anchor(in: story.project.worlds[0].id, to: StoryDate(1903))))
+        #expect(moved.timeline.moment(at: story.passage("3 June"))?.placement.description == "1904-06-03")
+        #expect(moved.movesAlong.count == 5 && moved.needsAuthor.map(\.passage?.quote.string) == ["3 May 1893"])
+    }
+
     @Test func aDiaryDoesNotGoBack() throws {
         // Eleven months later, or a page in the wrong place: nobody can tell.
         #expect(try signs("12 June.—Rain.", "3 May.—Sun.") == "?")
@@ -68,6 +80,9 @@ struct OrderTests {
         #expect(try signs("3 May.—We left.", "Later.—We are lost.", "Midnight.—Nobody sleeps.", "4 May.—Found.") == "<<<")
         #expect(try signs("3 May, morning.—We left.", "3 May, 9 p. m.—We are lost.", "Same day, later.—Found.") == "<<")
         #expect(try signs("3 May, evening.—We left.", "3 May, 9 a. m.—We packed.") == ">")
+        #expect(try signs("Evening. The dog barked.", "Morning. The dog slept.", "Noon. The dog ate.") == "<<")
+        #expect(try signs("3 May, evening.—We left.", "9 a. m.—Still walking.", "4 May.—Found.") == "<=", "the night lies between")
+        #expect(try signs("3 May, evening.—We left.", "Same day, morning.—We packed.") == "<", "the words don't fit, and the order counts")
         #expect(try signs("3 May.—We left.", "3 May.—She waited.") == "=", "two people on one day")
         #expect(try signs("3 May, midnight.—We left.", "3 May, 9 a. m.—We packed.") == "=", "either end of the day")
     }
@@ -157,7 +172,7 @@ struct OrderTests {
     @Test func nothingComesBeforeItself() throws {
         var dice = Dice(seed: 11)
         let words = ["3 May.—Rain.", "7 May.—Rain.", "1 May 1911.—Rain.", "20 December.—Snow.", "Later.—Rain.", "The next day it rained.", "Two years earlier it rained.", "It rained.",
-                     "Tom Reed’s diary.\n\n2 May.—Rain.", "Ada Hale’s diary.\n\n5 April.—Rain.", "Some days later it rained.", "That night it rained.", "In 1912 it rained."]
+                     "Tom Reed’s diary.\n\n2 May.—Rain.", "Ada Hale’s diary.\n\n5 April.—Rain.", "Some days later it rained.", "That night it rained.", "In 1912 it rained.", "Morning.—Rain.", "Evening.—Rain.", "Same day, noon.—Rain.", "9 May, 3 p. m.—Rain."]
         for _ in 0..<40 {
             let found = try order((0..<14).map { _ in words.randomElement(using: &dice)! }), all = found.scenes.map(\.id)
             for one in all {
